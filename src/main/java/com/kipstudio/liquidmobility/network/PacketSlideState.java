@@ -31,7 +31,7 @@ public class PacketSlideState {
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayerEntity player = ctx.get().getSender();
-            if (player == null || !player.isAlive() || CommonMovementHandler.isMobilityBlocked(player)) {
+            if (player == null || !player.isAlive()) {
                 return;
             }
 
@@ -40,10 +40,25 @@ public class PacketSlideState {
                 return;
             }
 
-            if (sliding && MobilityConfig.COMMON.enableSlide.get() && player.isOnGround()) {
-                cap.setSlideTicks(MobilityConfig.COMMON.slideDurationTicks.get());
-            } else {
+            if (!sliding) {
                 cap.setSlideTicks(0);
+            } else {
+                double motionX = player.getDeltaMovement().x;
+                double motionZ = player.getDeltaMovement().z;
+                double horizontalSpeedSq = motionX * motionX + motionZ * motionZ;
+                if (CommonMovementHandler.isMobilityBlocked(player)
+                        || !MobilityConfig.COMMON.enableSlide.get()
+                        || !player.isOnGround()
+                        || player.isInWater()
+                        || player.isInLava()
+                        || player.isFallFlying()
+                        || player.onClimbable()
+                        || (!player.isSprinting() && horizontalSpeedSq <= 0.0225D)) {
+                    return;
+                }
+
+                int duration = Math.max(0, MobilityConfig.COMMON.slideDurationTicks.get());
+                cap.setSlideTicks(duration);
             }
 
             MobilityNetwork.CHANNEL.send(
