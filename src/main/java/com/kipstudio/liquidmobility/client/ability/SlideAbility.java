@@ -42,6 +42,8 @@ public class SlideAbility implements IParkourAbility {
                 && data.getSlideTicks() == 0
                 && (player.isSprinting() || horizSpeed > 0.15D)) {
             data.setSlideTicks(MobilityConfig.COMMON.slideDurationTicks.get());
+            // Publish start before a possible kick in this very same tick.
+            syncIfChanged(data, ctx);
             ctx.addFlow(0.14F);
             player.playSound(SoundEvents.SAND_HIT, 1.0F, 1.3F + RANDOM.nextFloat() * 0.4F);
         }

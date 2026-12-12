@@ -17,6 +17,12 @@ import com.kipstudio.liquidmobility.client.physics.ClientParkourContext;
 import com.kipstudio.liquidmobility.client.physics.FlowMomentumController;
 import com.kipstudio.liquidmobility.client.render.CameraEffectsState;
 import com.kipstudio.liquidmobility.movement.CommonMovementHandler;
+import com.kipstudio.liquidmobility.core.WallDirection;
+import com.kipstudio.liquidmobility.network.MobilityNetwork;
+import com.kipstudio.liquidmobility.network.PacketFastDrop;
+import com.kipstudio.liquidmobility.network.PacketSlideState;
+import com.kipstudio.liquidmobility.network.PacketWallState;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.player.ClientPlayerEntity;
 import net.minecraft.util.SoundEvents;
@@ -41,6 +47,8 @@ public class ClientParkourController {
             new VaultAbility()
     );
     private static boolean loggedMissingCapability;
+    private static ClientPlayerEntity lastPlayer;
+    private static ClientWorld lastWorld;
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -50,18 +58,30 @@ public class ClientParkourController {
 
         Minecraft mc = Minecraft.getInstance();
         ClientPlayerEntity player = mc.player;
-        if (player == null) {
+        if (player != lastPlayer || mc.level != lastWorld) {
+            lastPlayer = player;
+            lastWorld = mc.level;
             CONTEXT.reset();
+            INPUT.reset(mc);
+            resetAbilities();
             CameraEffectsState.reset();
             QuickTurnController.cancel();
             loggedMissingCapability = false;
+            if (player != null) {
+                CONTEXT.updateGroundHistory(player.isOnGround());
+                CONTEXT.setTicksSinceOnGround(player.isOnGround() ? 0 : 999);
+            }
+        }
+        if (player == null) {
             return;
         }
 
-        if (mc.isPaused() || mc.screen != null) {
+        if (mc.isPaused()) {
             INPUT.reset(mc);
-            CameraEffectsState.reset();
-            QuickTurnController.cancel();
+            return;
+        }
+        if (mc.screen != null) {
+            suspendMovement(mc, player);
             return;
         }
 
@@ -74,15 +94,12 @@ public class ClientParkourController {
             player.playSound(SoundEvents.UI_BUTTON_CLICK, 0.35F, enabled ? 1.5F : 1.0F);
         }
 
-        if (CommonMovementHandler.isMobilityBlocked(player)
+        if (!player.isAlive() || CommonMovementHandler.isMobilityBlocked(player)
                 || player.isFallFlying()
                 || player.isInWater()
                 || player.isInLava()
                 || player.onClimbable()) {
-            CONTEXT.updateGroundHistory(player.isOnGround());
-            CONTEXT.resetAirFallDistance();
-            CameraEffectsState.reset();
-            QuickTurnController.cancel();
+            suspendMovement(mc, player);
             return;
         }
 
@@ -105,5 +122,48 @@ public class ClientParkourController {
 
         FlowMomentumController.tick(player, data, INPUT, CONTEXT);
         CONTEXT.updateGroundHistory(player.isOnGround());
+    }
+
+    private static void resetAbilities() {
+        for (IParkourAbility ability : ABILITIES) {
+            ability.reset();
+        }
+    }
+
+    private static void suspendMovement(Minecraft mc, ClientPlayerEntity player) {
+        INPUT.reset(mc);
+        IMobilityData data = MobilityCapability.get(player);
+        if (data != null) {
+            data.setSlideTicks(0);
+            data.setWallRunTicks(0);
+            data.setWallDirection(WallDirection.NONE);
+            data.setFastDropping(false);
+        }
+
+        // Clear each previously announced state exactly once. Keep cooldowns intact.
+        if (CONTEXT.isSyncedSlideActive()) {
+            MobilityNetwork.CHANNEL.sendToServer(new PacketSlideState(false));
+            CONTEXT.setSyncedSlideActive(false);
+        }
+        if (CONTEXT.getSyncedWallDirection() != WallDirection.NONE || CONTEXT.isSyncedWallRunning()) {
+            MobilityNetwork.CHANNEL.sendToServer(new PacketWallState(WallDirection.NONE, 0, false));
+            CONTEXT.setSyncedWallDirection(WallDirection.NONE);
+            CONTEXT.setSyncedWallRunning(false);
+        }
+        if (CONTEXT.isSyncedFastDropping()) {
+            MobilityNetwork.CHANNEL.sendToServer(new PacketFastDrop(false));
+            CONTEXT.setSyncedFastDropping(false);
+        }
+        CONTEXT.setGroundPoundArmed(false);
+        CONTEXT.setBHopWindow(0);
+        CONTEXT.updateGroundHistory(player.isOnGround());
+        CONTEXT.setTicksSinceOnGround(player.isOnGround() ? 0 : 999);
+        if (player.isOnGround()) {
+            CONTEXT.setLastJumpedWall(WallDirection.NONE);
+        }
+        CONTEXT.resetAirFallDistance();
+        resetAbilities();
+        CameraEffectsState.reset();
+        QuickTurnController.cancel();
     }
 }

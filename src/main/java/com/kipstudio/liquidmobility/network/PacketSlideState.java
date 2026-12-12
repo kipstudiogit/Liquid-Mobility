@@ -58,7 +58,9 @@ public class PacketSlideState {
                 }
 
                 int duration = Math.max(0, MobilityConfig.COMMON.slideDurationTicks.get());
-                cap.setSlideTicks(duration);
+                if (cap.getSlideTicks() == 0) {
+                    cap.setSlideTicks(duration);
+                }
             }
 
             MobilityNetwork.CHANNEL.send(

@@ -9,6 +9,7 @@ import com.kipstudio.liquidmobility.core.WallDirection;
 import com.kipstudio.liquidmobility.movement.CommonMovementHandler;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.player.ServerPlayerEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.util.math.BlockPos;
 import net.minecraftforge.fml.network.NetworkEvent;
@@ -63,15 +64,19 @@ public class PacketWallState {
                     && direction != WallDirection.NONE
                     && hasWallInDirection(player, direction);
 
-            int maxDuration = Math.max(
-                    MobilityConfig.COMMON.wallRunHorizontalDurationTicks.get(),
-                    MobilityConfig.COMMON.wallClimbDurationTicks.get()
-            );
+            int maxDuration = direction == WallDirection.FRONT
+                    ? MobilityConfig.COMMON.wallClimbDurationTicks.get()
+                    : MobilityConfig.COMMON.wallRunHorizontalDurationTicks.get();
             int clampedTicks = allowed
                     ? Math.max(0, Math.min(wallRunTicks, maxDuration))
                     : 0;
-            WallDirection acceptedDirection = allowed ? direction : WallDirection.NONE;
-            boolean acceptedCling = allowed && clinging;
+            boolean acceptedCling = allowed && clinging && clampedTicks == 0;
+            WallDirection acceptedDirection = allowed && (clampedTicks > 0 || acceptedCling)
+                    ? direction : WallDirection.NONE;
+            // Duplicate start packets cannot extend a running timer.
+            if (acceptedDirection == cap.getWallDirection() && cap.getWallRunTicks() > 0 && clampedTicks > 0) {
+                clampedTicks = Math.min(clampedTicks, cap.getWallRunTicks());
+            }
 
             cap.setWallDirection(acceptedDirection);
             cap.setWallRunTicks(clampedTicks);
@@ -97,7 +102,7 @@ public class PacketWallState {
                 || hasWallInDirection(player, WallDirection.FRONT);
     }
 
-    private static boolean hasWallInDirection(ServerPlayerEntity player, WallDirection direction) {
+    public static boolean hasWallInDirection(PlayerEntity player, WallDirection direction) {
         float yawRad = player.yRot * ((float) Math.PI / 180.0F);
         double offsetX;
         double offsetZ;

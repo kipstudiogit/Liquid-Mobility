@@ -3,6 +3,7 @@
 package com.kipstudio.liquidmobility.capability;
 
 import com.kipstudio.liquidmobility.LiquidMobility;
+import com.kipstudio.liquidmobility.core.WallDirection;
 import com.kipstudio.liquidmobility.network.MobilityNetwork;
 import com.kipstudio.liquidmobility.network.PacketSyncMobility;
 import net.minecraft.entity.Entity;
@@ -40,6 +41,18 @@ public class MobilityCapabilityEvents {
 
     @SubscribeEvent
     public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        // Transient motion cannot survive a dimension transition.
+        // Preserve cooldowns to avoid granting a free ability use on teleport.
+        IMobilityData cap = MobilityCapability.get(event.getPlayer());
+        if (cap != null) {
+            cap.setSlideTicks(0);
+            cap.setDashTicks(0);
+            cap.setWallRunTicks(0);
+            cap.setWallDirection(WallDirection.NONE);
+            cap.setFastDropping(false);
+            cap.setGroundPoundWindowTicks(0);
+            cap.setTicksSinceGrounded(Integer.MAX_VALUE);
+        }
         syncToSelf(event.getPlayer());
     }
 

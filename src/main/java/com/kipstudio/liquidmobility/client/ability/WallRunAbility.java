@@ -27,6 +27,13 @@ public class WallRunAbility implements IParkourAbility {
     private WallDirection graceWall = WallDirection.NONE;
 
     @Override
+    public void reset() {
+        wallGraceTicks = 0;
+        quickTurnLockTicks = 0;
+        graceWall = WallDirection.NONE;
+    }
+
+    @Override
     public void tick(ClientPlayerEntity player, IMobilityData data, ClientInputState input, ClientParkourContext ctx) {
         if (!MobilityConfig.COMMON.enableWallRun.get()) {
             data.setWallDirection(WallDirection.NONE);

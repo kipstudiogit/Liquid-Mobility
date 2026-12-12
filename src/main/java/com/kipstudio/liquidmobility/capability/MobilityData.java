@@ -7,7 +7,7 @@ import com.kipstudio.liquidmobility.core.WallDirection;
 public class MobilityData implements IMobilityData {
     private boolean doubleJumped;
     private boolean coyoteJumped;
-    private int ticksSinceGrounded;
+    private int ticksSinceGrounded = Integer.MAX_VALUE;
     private int slideTicks;
     private int slideKickCooldown;
     private int dashCooldown;
@@ -142,7 +142,7 @@ public class MobilityData implements IMobilityData {
     public void resetAll() {
         doubleJumped = false;
         coyoteJumped = false;
-        ticksSinceGrounded = 0;
+        ticksSinceGrounded = Integer.MAX_VALUE;
         slideTicks = 0;
         slideKickCooldown = 0;
         dashCooldown = 0;
