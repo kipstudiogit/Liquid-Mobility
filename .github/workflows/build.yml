@@ -28,3 +28,20 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew build --no-daemon
+
+      - name: Upload test mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: liquidmobility-test-${{ github.sha }}
+          path: build/libs/liquidmobility-*.jar
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload unit test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-results
+          path: build/test-results/test/
+          if-no-files-found: ignore
+          retention-days: 14
