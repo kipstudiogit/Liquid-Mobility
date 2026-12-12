@@ -31,8 +31,7 @@ public class HandMotionAnimator {
     private float swayY;
 
     private float velocityInertiaY;
-    private float jumpDip;
-    private float jumpDipVelocity;
+    private final VisualSpring landing = new VisualSpring(210.0D, 19.0D);
     private boolean wasOnGround = true;
     private float peakAirFallDistance;
 
@@ -44,8 +43,15 @@ public class HandMotionAnimator {
     public void reset() {
         frameDelta.reset();
         hasPrevLook = false;
+        slideWeight = diveWeight = wallLeftWeight = wallRightWeight = wallClimbWeight = dashWeight = 0.0F;
+        swayX = swayY = velocityInertiaY = 0.0F;
+        sprintStridePhase = sprintSwingWeight = climbPhase = breathPhase = 0.0F;
+        landing.reset();
+        wasOnGround = true;
         peakAirFallDistance = 0.0F;
     }
+
+    public void pause() { frameDelta.reset(); hasPrevLook = false; }
 
     public void updateFrame(PlayerEntity player) {
         float dt = frameDelta.sampleDeltaSeconds();
@@ -54,10 +60,12 @@ public class HandMotionAnimator {
             prevYaw = player.yRot;
             prevPitch = player.xRot;
             hasPrevLook = true;
+            wasOnGround = player.isOnGround();
         }
 
-        float yawDiff = MathHelper.clamp(player.yRot - prevYaw, -15.0F, 15.0F);
-        float pitchDiff = MathHelper.clamp(player.xRot - prevPitch, -15.0F, 15.0F);
+        float frameScale = (1.0F / 60.0F) / Math.max(dt, 0.001F);
+        float yawDiff = MathHelper.clamp(MathHelper.wrapDegrees(player.yRot - prevYaw) * frameScale, -15.0F, 15.0F);
+        float pitchDiff = MathHelper.clamp((player.xRot - prevPitch) * frameScale, -15.0F, 15.0F);
         prevYaw = player.yRot;
         prevPitch = player.xRot;
 
@@ -72,12 +80,12 @@ public class HandMotionAnimator {
             peakAirFallDistance = player.fallDistance;
         }
 
-        float impactFall = CameraEffectsState.consumeHandLandingDip();
+        float impactFall = isOnGround ? CameraEffectsState.consumeHandLandingDip() : 0.0F;
         float targetVelY = !isOnGround ? (float) MathHelper.clamp(-motion.y * 0.22D, -0.28D, 0.36D) : 0.0F;
-        if (isOnGround && !wasOnGround) {
+        if (isOnGround && (!wasOnGround || impactFall > 0.0F)) {
             float effectiveFall = Math.max(impactFall, peakAirFallDistance);
             if (effectiveFall > 0.5F) {
-                jumpDipVelocity += Math.min(effectiveFall * 2.2F, 8.5F);
+                landing.impulse(Math.min(effectiveFall * 1.7F, 6.0F));
             }
             peakAirFallDistance = 0.0F;
         } else if (isOnGround) {
@@ -85,10 +93,7 @@ public class HandMotionAnimator {
         }
         wasOnGround = isOnGround;
 
-        float dipAccel = -210.0F * jumpDip - 19.0F * jumpDipVelocity;
-        jumpDipVelocity += dipAccel * dt;
-        jumpDip += jumpDipVelocity * dt;
-        jumpDip = MathHelper.clamp(jumpDip, -0.15F, 0.4F);
+        landing.step(dt);
 
         velocityInertiaY = FrameDeltaTracker.expLerp(velocityInertiaY, targetVelY, 11.0F, dt);
 
@@ -97,7 +102,7 @@ public class HandMotionAnimator {
             breathPhase -= (float) (Math.PI * 200.0D);
         }
 
-        boolean activeSprint = isOnGround && horizSpeed > 0.18D && !CameraEffectsState.isSliding();
+        boolean activeSprint = isOnGround && player.isSprinting() && horizSpeed > 0.18D && !CameraEffectsState.isSliding();
         sprintSwingWeight = FrameDeltaTracker.expLerp(sprintSwingWeight, activeSprint ? 1.0F : 0.0F, 12.0F, dt);
         if (activeSprint) {
             sprintStridePhase += dt * (float) (6.0D + horizSpeed * 22.0D);
@@ -116,9 +121,15 @@ public class HandMotionAnimator {
             wallClimbWeight = FrameDeltaTracker.expLerp(wallClimbWeight, (wallRunning && wallDir == WallDirection.FRONT) ? 1.0F : 0.0F, 16.0F, dt);
 
             if (wallRunning && wallDir == WallDirection.FRONT) {
-                climbPhase += dt * 13.5F;
+                climbPhase = (climbPhase + dt * 13.5F) % ((float) Math.PI * 2.0F);
             }
+            if (wallRunning && wallDir != WallDirection.FRONT) {
+                sprintStridePhase += dt * 11.0F;
+            }
+        } else {
+            slideWeight = diveWeight = dashWeight = wallLeftWeight = wallRightWeight = wallClimbWeight = 0.0F;
         }
+        sprintStridePhase %= (float) Math.PI * 2.0F;
     }
 
     public void applyToHand(MatrixStack matrix, Hand hand) {
@@ -131,7 +142,7 @@ public class HandMotionAnimator {
         }
 
         float breathY = MathHelper.sin(breathPhase) * 0.006F;
-        matrix.translate(0.0D, velocityInertiaY - jumpDip + breathY, 0.0D);
+        matrix.translate(0.0D, velocityInertiaY - MathHelper.clamp(landing.getPosition(), -0.15F, 0.4F) + breathY, 0.0D);
 
         if (MobilityConfig.CLIENT.enableFirstPersonParkourSwing.get()) {
             if (sprintSwingWeight > 0.01F) {

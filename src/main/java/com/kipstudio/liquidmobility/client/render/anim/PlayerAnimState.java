@@ -5,6 +5,7 @@ package com.kipstudio.liquidmobility.client.render.anim;
 import com.kipstudio.liquidmobility.capability.IMobilityData;
 import com.kipstudio.liquidmobility.client.render.CameraEffectsState;
 import com.kipstudio.liquidmobility.client.render.FrameDeltaTracker;
+import com.kipstudio.liquidmobility.client.render.VisualSpring;
 import com.kipstudio.liquidmobility.config.MobilityConfig;
 import com.kipstudio.liquidmobility.core.WallDirection;
 import net.minecraft.client.Minecraft;
@@ -33,8 +34,8 @@ public class PlayerAnimState {
     private float skillRollProgress;
     private float skillRollRemainingSeconds;
 
-    private float landingSquash;
-    private float landingSquashVelocity;
+    private final VisualSpring landing = new VisualSpring(220.0D, 20.0D);
+    private WallDirection clingDirection = WallDirection.NONE;
 
     private float stridePhase;
     private float dashMotionX;
@@ -45,7 +46,6 @@ public class PlayerAnimState {
     private boolean prevDoubleJumped;
     private boolean prevDashing;
     private double prevVelY;
-    private double prevPosY;
     private float peakAirFallDistance;
 
     public void updateOncePerFrame(long frameId, float dt, PlayerEntity player, IMobilityData cap) {
@@ -62,15 +62,12 @@ public class PlayerAnimState {
             initialized = true;
             prevOnGround = onGround;
             prevDoubleJumped = cap.hasDoubleJumped();
-            prevDashing = cap.getDashTicks() > 0;
+            prevDashing = false;
             prevVelY = motion.y;
-            prevPosY = player.getY();
-            return;
         }
 
-        double deltaY = player.getY() - prevPosY;
-        double effectiveVelY = (Math.abs(deltaY) < 8.0D) ? Math.min(motion.y, deltaY / Math.max(dt * 20.0D, 0.05D)) : motion.y;
-        prevPosY = player.getY();
+        // Entity positions are tick-stepped, not frame-stepped; do not divide their delta by render dt.
+        double effectiveVelY = motion.y;
 
         if (!onGround && player.fallDistance > peakAirFallDistance) {
             peakAirFallDistance = player.fallDistance;
@@ -91,22 +88,23 @@ public class PlayerAnimState {
         }
 
         boolean rolling = skillRollRemainingSeconds > 0.0F;
-        skillRollProgress = rolling ? 1.0F - (skillRollRemainingSeconds / SKILL_ROLL_DURATION_SECONDS) : 0.0F;
+        skillRollProgress = rolling ? 1.0F - (skillRollRemainingSeconds / SKILL_ROLL_DURATION_SECONDS) : 1.0F;
         skillRollWeight = blendDirectional(skillRollWeight, rolling ? 1.0F : 0.0F, 30.0F, 18.0F, dt);
 
-        boolean isSliding = cap.getSlideTicks() > 0 && !rolling;
-        boolean isDiving = !onGround && motion.y < -1.0D && cap.getWallDirection() == WallDirection.NONE;
-        boolean isDashing = cap.getDashTicks() > 0;
-        boolean isWallRunning = !onGround && cap.getWallRunTicks() > 0;
+        boolean isSliding = cap.getSlideTicks() > 0 && !rolling && cap.getDashTicks() == 0;
+        boolean isDashing = cap.getDashTicks() > 0 && !rolling;
+        boolean isDiving = !onGround && !isDashing && motion.y < -1.0D && cap.getWallDirection() == WallDirection.NONE;
+        boolean isWallRunning = !onGround && !isDashing && cap.getWallRunTicks() > 0;
         WallDirection wallDir = cap.getWallDirection();
-        boolean isWallClinging = !onGround && cap.getWallRunTicks() == 0 && wallDir != WallDirection.NONE;
+        boolean isWallClinging = !onGround && !isDashing && cap.getWallRunTicks() == 0 && wallDir != WallDirection.NONE;
+        if (isWallClinging) clingDirection = wallDir;
         boolean isAirborne = !onGround
                 && !player.isFallFlying()
                 && !player.isInWater()
                 && !isWallRunning
                 && !isWallClinging
                 && !isDiving
-                && !isSliding;
+                && !isSliding && !isDashing && !rolling;
 
         slideWeight = blendDirectional(slideWeight, isSliding ? 1.0F : 0.0F, 24.0F, 14.0F, dt);
         diveWeight = blendDirectional(diveWeight, isDiving ? 1.0F : 0.0F, 13.0F, 18.0F, dt);
@@ -144,36 +142,25 @@ public class PlayerAnimState {
         }
 
         boolean flipping = flipRemainingSeconds > 0.0F;
-        flipProgress = flipping ? 1.0F - (flipRemainingSeconds / FLIP_DURATION_SECONDS) : 0.0F;
+        flipProgress = flipping ? 1.0F - (flipRemainingSeconds / FLIP_DURATION_SECONDS) : 1.0F;
         flipWeight = blendDirectional(flipWeight, flipping ? 1.0F : 0.0F, 28.0F, 16.0F, dt);
 
         if (MobilityConfig.CLIENT.enableLandingSquash.get() && !rolling) {
             if (!prevOnGround && onGround && !player.isInWater()) {
                 float fallImpact = Math.max(peakAirFallDistance * 0.22F, (float) Math.max(0.0D, -prevVelY * 0.85D));
                 if (fallImpact > 0.25F) {
-                    landingSquashVelocity += MathHelper.clamp(fallImpact * 7.5F, 2.0F, 11.0F);
+                    landing.impulse(MathHelper.clamp(fallImpact * 6.0F, 2.0F, 9.0F));
                 }
                 peakAirFallDistance = 0.0F;
             } else if (onGround) {
                 peakAirFallDistance = 0.0F;
             }
-            float stiffness = 220.0F;
-            float damping = 20.0F;
-            float accel = -stiffness * landingSquash - damping * landingSquashVelocity;
-            landingSquashVelocity += accel * dt;
-            landingSquash += landingSquashVelocity * dt;
-            if (Math.abs(landingSquash) < 0.002F && Math.abs(landingSquashVelocity) < 0.01F) {
-                landingSquash = 0.0F;
-                landingSquashVelocity = 0.0F;
-            }
+            landing.step(dt);
         } else {
             if (onGround) {
                 peakAirFallDistance = 0.0F;
             }
-            if (!MobilityConfig.CLIENT.enableLandingSquash.get()) {
-                landingSquash = 0.0F;
-                landingSquashVelocity = 0.0F;
-            }
+            landing.reset();
         }
 
         prevOnGround = onGround;
@@ -214,6 +201,8 @@ public class PlayerAnimState {
         return wallClingWeight;
     }
 
+    public WallDirection getClingDirection() { return clingDirection; }
+
     public float getAirborneWeight() {
         return airborneWeight;
     }
@@ -235,7 +224,7 @@ public class PlayerAnimState {
     }
 
     public float getLandingSquash() {
-        return MathHelper.clamp(landingSquash, -0.25F, 1.0F);
+        return MathHelper.clamp(landing.getPosition(), -0.25F, 1.0F);
     }
 
     public float getStridePhase() {

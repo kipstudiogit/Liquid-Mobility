@@ -24,6 +24,8 @@ public final class ParkourHudOverlay {
     private static final FrameDeltaTracker HUD_DELTA = new FrameDeltaTracker();
     private static float smoothedFlow;
     private static float streakIntensity;
+    private static PlayerEntity lastPlayer;
+    private static double streakTime;
 
     private ParkourHudOverlay() {
     }
@@ -36,23 +38,34 @@ public final class ParkourHudOverlay {
 
         Minecraft mc = Minecraft.getInstance();
         PlayerEntity player = mc.player;
+        if (player != lastPlayer) {
+            lastPlayer = player;
+            smoothedFlow = streakIntensity = 0.0F;
+            streakTime = 0.0D;
+            HUD_DELTA.reset();
+        }
         if (player == null
                 || mc.options.hideGui
                 || mc.screen != null
                 || !MobilityConfig.CLIENT.enableParkourHud.get()
                 || CommonMovementHandler.isMobilityBlocked(player)) {
             HUD_DELTA.reset();
+            smoothedFlow = streakIntensity = 0.0F;
             return;
         }
 
-        float dt = HUD_DELTA.sampleDeltaSeconds();
+        float dt = mc.isPaused() ? 0.0F : HUD_DELTA.sampleDeltaSeconds();
+        if (mc.isPaused()) HUD_DELTA.reset();
+        streakTime += dt;
         smoothedFlow = FrameDeltaTracker.expLerp(smoothedFlow, CameraEffectsState.getFlowLevel(), 10.0F, dt);
 
         float targetStreaks = 0.0F;
         if (smoothedFlow > 0.42F) {
             targetStreaks = (smoothedFlow - 0.42F) / 0.58F;
         }
-        targetStreaks = Math.max(targetStreaks, CameraEffectsState.getDashImpulse() * 0.9F);
+        double speed = Math.hypot(player.getDeltaMovement().x, player.getDeltaMovement().z);
+        targetStreaks *= (float) MathHelper.clamp((speed - 0.25D) / 0.40D, 0.0D, 1.0D);
+        targetStreaks = Math.max(targetStreaks, CameraEffectsState.getDashImpulse() * 0.65F);
         if (CameraEffectsState.isFastDropping()) {
             targetStreaks = Math.max(targetStreaks, 0.85F);
         }
@@ -74,7 +87,7 @@ public final class ParkourHudOverlay {
     }
 
     private static void renderSpeedStreaks(MatrixStack matrix, int width, int height, float intensity) {
-        double time = System.nanoTime() * 1.0E-9D;
+        double time = streakTime;
         int alpha = MathHelper.clamp((int) (intensity * 105.0F), 0, 120);
         if (alpha <= 2) {
             return;

@@ -11,34 +11,78 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.MathHelper;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.client.settings.PointOfView;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = LiquidMobility.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class CameraEventHandler {
-    private static final FrameDeltaTracker CAMERA_DELTA = new FrameDeltaTracker();
-    private static final FrameDeltaTracker FOV_DELTA = new FrameDeltaTracker();
+    private static final FrameDeltaTracker FRAME_DELTA = new FrameDeltaTracker();
+    private static final VisualSpring LANDING = new VisualSpring(240.0D, 22.0D);
+    private static PlayerEntity lastPlayer;
+    private static ClientWorld lastWorld;
+    private static float frameDt;
+    private static boolean cameraUpdated;
+    private static boolean fovUpdated;
+    private static double timeSec;
 
     private static float currentRoll;
     private static float currentPitchOffset;
     private static float currentFovOffset;
 
-    private static float landingDip;
-    private static float landingDipVelocity;
     private static boolean wasOnGround = true;
     private static float peakAirFallDistance;
+
+    private static void reset(PlayerEntity player) {
+        FRAME_DELTA.reset();
+        LANDING.reset();
+        currentRoll = currentPitchOffset = currentFovOffset = 0.0F;
+        peakAirFallDistance = 0.0F;
+        wasOnGround = player == null || player.isOnGround();
+        timeSec = 0.0D;
+        frameDt = 0.0F;
+    }
+
+    @SubscribeEvent
+    public static void onRenderTick(TickEvent.RenderTickEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (event.phase == TickEvent.Phase.START) {
+            if (mc.player != lastPlayer || mc.level != lastWorld) {
+                lastPlayer = mc.player;
+                lastWorld = mc.level;
+                reset(mc.player);
+            }
+            cameraUpdated = fovUpdated = false;
+            if (mc.player == null || mc.isPaused()) {
+                FRAME_DELTA.reset();
+                frameDt = 0.0F;
+            } else {
+                frameDt = FRAME_DELTA.sampleDeltaSeconds();
+                timeSec += frameDt;
+            }
+        } else if (mc.player != null && !mc.isPaused()) {
+            CameraEffectsState.tickImpulses(frameDt);
+        }
+    }
 
     @SubscribeEvent
     public static void onCameraSetup(EntityViewRenderEvent.CameraSetup event) {
         Minecraft mc = Minecraft.getInstance();
         PlayerEntity player = mc.player;
-        if (mc.isPaused() || player == null) {
-            CAMERA_DELTA.reset();
+        if (player == null || !player.isAlive() || CommonMovementHandler.isMobilityBlocked(player)
+                || mc.options.getCameraType() != PointOfView.FIRST_PERSON) {
+            currentRoll = currentPitchOffset = 0.0F;
+            LANDING.reset();
+            peakAirFallDistance = 0.0F;
+            wasOnGround = player == null || player.isOnGround();
+            CameraEffectsState.consumeCameraLandingDip();
             return;
         }
 
-        float dt = CAMERA_DELTA.sampleDeltaSeconds();
-        double timeSec = System.nanoTime() * 1.0E-9D;
+        float dt = cameraUpdated ? 0.0F : frameDt;
+        cameraUpdated = true;
 
         float targetRoll = 0.0F;
         if (MobilityConfig.CLIENT.enableCameraRoll.get()) {
@@ -58,7 +102,7 @@ public class CameraEventHandler {
 
             float dashImpulse = CameraEffectsState.getDashImpulse();
             if (dashImpulse > 0.01F) {
-                targetRoll += CameraEffectsState.getDashStrafeSign() * -6.5F * dashImpulse;
+                targetRoll += CameraEffectsState.getDashStrafeSign() * -4.0F * dashImpulse;
             }
         }
         currentRoll = FrameDeltaTracker.expLerp(currentRoll, targetRoll, 11.0F, dt);
@@ -71,7 +115,7 @@ public class CameraEventHandler {
             if (CameraEffectsState.getActiveWallDirection() == WallDirection.FRONT) {
                 targetPitchOffset = -15.0F + (float) Math.cos(timeSec * 14.0D) * 1.8F;
             } else if (CameraEffectsState.isFastDropping()) {
-                targetPitchOffset = 25.0F;
+                targetPitchOffset = 16.0F;
             } else if (CameraEffectsState.isSliding()) {
                 targetPitchOffset = 7.0F;
             }
@@ -95,7 +139,7 @@ public class CameraEventHandler {
 
             float hardLand = CameraEffectsState.getHardLandImpulse();
             if (hardLand > 0.01F) {
-                targetPitchOffset += hardLand * 16.0F;
+                targetPitchOffset += hardLand * 10.0F;
             }
         }
         currentPitchOffset = FrameDeltaTracker.expLerp(currentPitchOffset, targetPitchOffset, 14.0F, dt);
@@ -107,32 +151,27 @@ public class CameraEventHandler {
             }
         }
 
-        float impactFall = CameraEffectsState.consumeCameraLandingDip();
+        float impactFall = isOnGround ? CameraEffectsState.consumeCameraLandingDip() : 0.0F;
         if (MobilityConfig.CLIENT.enableLandingDip.get() && !CommonMovementHandler.isMobilityBlocked(player)) {
-            if (isOnGround && !wasOnGround) {
+            if (isOnGround && (!wasOnGround || impactFall > 0.0F)) {
                 float effectiveFall = Math.max(impactFall, peakAirFallDistance);
                 if (effectiveFall > 0.5F) {
-                    landingDipVelocity += Math.min(effectiveFall * 60.0F, 360.0F);
+                    LANDING.impulse(Math.min(effectiveFall * 38.0F, 180.0F));
                 }
                 peakAirFallDistance = 0.0F;
             } else if (isOnGround) {
                 peakAirFallDistance = 0.0F;
             }
-            float stiffness = 240.0F;
-            float damping = 22.0F;
-            float accel = -stiffness * landingDip - damping * landingDipVelocity;
-            landingDipVelocity += accel * dt;
-            landingDip += landingDipVelocity * dt;
+            LANDING.step(dt);
         } else {
-            landingDip = 0.0F;
-            landingDipVelocity = 0.0F;
+            LANDING.reset();
             if (isOnGround) {
                 peakAirFallDistance = 0.0F;
             }
         }
         wasOnGround = isOnGround;
 
-        float finalPitch = currentPitchOffset + landingDip;
+        float finalPitch = MathHelper.clamp(currentPitchOffset + LANDING.getPosition(), -28.0F, 28.0F);
 
         if (MobilityConfig.CLIENT.enableSkillRollCameraFlip.get() && CameraEffectsState.isSkillRolling()) {
             float p = CameraEffectsState.getSkillRollProgress();
@@ -141,7 +180,7 @@ public class CameraEventHandler {
         }
 
         if (MobilityConfig.CLIENT.enableCameraShake.get()) {
-            float shake = CameraEffectsState.getJumpShake();
+            float shake = Math.min(4.0F, CameraEffectsState.getJumpShake());
             if (CameraEffectsState.isFastDropping()) {
                 shake = Math.max(shake, 0.55F);
             }
@@ -155,7 +194,6 @@ public class CameraEventHandler {
             event.setPitch(event.getPitch() + finalPitch);
         }
 
-        CameraEffectsState.tickImpulses(dt);
     }
 
     @SubscribeEvent
@@ -163,14 +201,16 @@ public class CameraEventHandler {
         Minecraft mc = Minecraft.getInstance();
         PlayerEntity player = mc.player;
         if (player == null
-                || mc.isPaused()
+                || !player.isAlive()
                 || CommonMovementHandler.isMobilityBlocked(player)
+                || mc.options.getCameraType() != PointOfView.FIRST_PERSON
                 || !MobilityConfig.CLIENT.enableDynamicFov.get()) {
-            FOV_DELTA.reset();
+            currentFovOffset = 0.0F;
             return;
         }
 
-        float dt = FOV_DELTA.sampleDeltaSeconds();
+        float dt = fovUpdated ? 0.0F : frameDt;
+        fovUpdated = true;
         double horizSpeed = Math.sqrt(
                 player.getDeltaMovement().x * player.getDeltaMovement().x
                         + player.getDeltaMovement().z * player.getDeltaMovement().z
@@ -178,14 +218,11 @@ public class CameraEventHandler {
 
         float targetFovOffset = 0.0F;
         float maxOffset = MobilityConfig.CLIENT.maxFovOffset.get().floatValue();
-        if (horizSpeed > 0.22D) {
-            float speedFactor = (float) (horizSpeed - 0.22D);
-            targetFovOffset = speedFactor * 50.0F + (speedFactor * speedFactor * 100.0F);
-        }
-
-        targetFovOffset += CameraEffectsState.getFlowLevel() * 4.5F;
-        targetFovOffset += CameraEffectsState.getDashImpulse() * 8.0F;
-        targetFovOffset += CameraEffectsState.getDoubleJumpImpulse() * 3.5F;
+        float speedFactor = (float) MathHelper.clamp((horizSpeed - 0.22D) / 0.68D, 0.0D, 1.0D);
+        targetFovOffset = maxOffset * 0.70F * speedFactor;
+        targetFovOffset += CameraEffectsState.getFlowLevel() * 2.5F;
+        targetFovOffset += CameraEffectsState.getDashImpulse() * 5.0F;
+        targetFovOffset += CameraEffectsState.getDoubleJumpImpulse() * 2.0F;
         targetFovOffset = MathHelper.clamp(targetFovOffset, 0.0F, maxOffset);
 
         currentFovOffset = FrameDeltaTracker.expLerp(currentFovOffset, targetFovOffset, 10.0F, dt);

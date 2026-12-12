@@ -89,7 +89,7 @@ public class PlayerRenderEventHandler {
         PUSH_STACK.push(Boolean.TRUE);
 
         float partial = event.getPartialRenderTick();
-        float bodyYaw = MathHelper.lerp(partial, player.yBodyRotO, player.yBodyRot);
+        float bodyYaw = player.yBodyRotO + partial * MathHelper.wrapDegrees(player.yBodyRot - player.yBodyRotO);
 
         if (MobilityConfig.CLIENT.enableParkourPlayerPose.get() && Math.abs(squash) > 0.005F) {
             float scaleY = MathHelper.clamp(1.0F - squash * 0.18F, 0.78F, 1.06F);
@@ -130,13 +130,13 @@ public class PlayerRenderEventHandler {
             if (flipW > 0.005F) {
                 float p = state.getFlipProgress();
                 float smoothP = p * p * (3.0F - 2.0F * p);
-                matrix.mulPose(Vector3f.XP.rotationDegrees(360.0F * smoothP * flipW));
+                matrix.mulPose(Vector3f.XP.rotationDegrees(360.0F * smoothP));
             }
 
             if (rollW > 0.005F) {
                 float p = state.getSkillRollProgress();
                 float smoothP = p * p * (3.0F - 2.0F * p);
-                matrix.mulPose(Vector3f.XP.rotationDegrees(360.0F * smoothP * rollW));
+                matrix.mulPose(Vector3f.XP.rotationDegrees(360.0F * smoothP));
                 matrix.mulPose(Vector3f.ZP.rotationDegrees(12.0F * rollW));
             }
 
@@ -183,7 +183,7 @@ public class PlayerRenderEventHandler {
             }
 
             if (wallClingW > 0.005F) {
-                WallDirection wallDir = cap.getWallDirection();
+                WallDirection wallDir = state.getClingDirection();
                 if (wallDir == WallDirection.LEFT) {
                     matrix.translate(-0.22D * wallClingW, 0.0D, 0.0D);
                     matrix.mulPose(Vector3f.ZP.rotationDegrees(12.0F * wallClingW));

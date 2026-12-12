@@ -25,3 +25,9 @@ CI covers Java compilation and pure state tests. It does not launch a Minecraft 
 - Follow [the mobility tuning checklist](mobility-balance.md), with both fresh and existing configurations.
 - Toggle Route Vision, rotate in place, move across chunk boundaries, change scan range, break/place nearby blocks, and reconnect or change dimension. Confirm stale highlights disappear and the configured range is respected.
 - Compare client tick/frame times in the same crowded area before and after the change, at ranges 12 and 24. No FPS gain has been measured yet.
+
+## Visual regression
+- Compare camera/hand/landing animations at 15, 30, 60 and 144 FPS, including pause/unpause, spectator, third person, death and dimension change.
+- Check off-hand-only rendering, yaw crossing +/-180 degrees, repeated landings, complete double-jump flips and rolls, and wall-cling release.
+- Check FOV and speed lines at normal sprint, Flow and Dash; new maxFovOffset default is 20 degrees (existing configs retain their chosen value).
+- Test compatibility with canceled player renders and other camera/model mods; no in-game visual validation has been performed.

@@ -230,7 +230,7 @@ public class MobilityConfig {
             enableDoubleJumpCameraKick = builder.define("enableDoubleJumpCameraKick", true);
             enableSkillRollCameraFlip = builder.define("enableSkillRollCameraFlip", true);
             enableDynamicFov = builder.define("enableDynamicFov", true);
-            maxFovOffset = builder.defineInRange("maxFovOffset", 35.0D, 0.0D, 60.0D);
+            maxFovOffset = builder.defineInRange("maxFovOffset", 20.0D, 0.0D, 60.0D);
             builder.pop();
 
             builder.push("rendering");
