@@ -22,13 +22,17 @@ public class PacketParkourJump {
     private static final double WALL_CHECK_DISTANCE = 0.7D;
 
     private final JumpActionType actionType;
+    private final boolean valid;
 
     public PacketParkourJump(JumpActionType actionType) {
         this.actionType = actionType;
+        this.valid = actionType != null;
     }
 
     public PacketParkourJump(PacketBuffer buf) {
-        this.actionType = JumpActionType.fromId(buf.readByte());
+        byte id = buf.readByte();
+        this.actionType = JumpActionType.fromId(id);
+        this.valid = JumpActionType.isValidId(id);
     }
 
     public void toBytes(PacketBuffer buf) {
@@ -37,6 +41,10 @@ public class PacketParkourJump {
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
+            if (!valid) {
+                return;
+            }
+
             ServerPlayerEntity player = ctx.get().getSender();
             if (player == null || !player.isAlive() || CommonMovementHandler.isMobilityBlocked(player)
                     || player.isInWater() || player.isInLava() || player.isFallFlying() || player.onClimbable()) {
@@ -76,7 +84,8 @@ public class PacketParkourJump {
                 case WALL_JUMP:
                     if (MobilityConfig.COMMON.enableWallRun.get()
                             && !player.isOnGround()
-                            && (cap.getWallDirection() != WallDirection.NONE || PacketWallState.hasWallNearby(player))) {
+                            && ((cap.getWallDirection() != WallDirection.NONE && cap.getWallRunTicks() > 0)
+                            || PacketWallState.hasWallNearby(player))) {
                         cap.setWallRunTicks(0);
                         cap.setWallDirection(WallDirection.NONE);
                         cap.setDoubleJumped(false);
