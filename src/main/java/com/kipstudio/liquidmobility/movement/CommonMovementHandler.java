@@ -53,9 +53,9 @@ public class CommonMovementHandler {
         }
 
         if (player.isOnGround() && player.getDeltaMovement().y <= 0.0D) {
-            if (cap.hasDoubleJumped()) {
-                cap.setDoubleJumped(false);
-            }
+            cap.setDoubleJumped(false);
+            cap.setCoyoteJumped(false);
+
             if (cap.getWallDirection() != WallDirection.NONE || cap.getWallRunTicks() > 0) {
                 cap.setWallDirection(WallDirection.NONE);
                 cap.setWallRunTicks(0);
