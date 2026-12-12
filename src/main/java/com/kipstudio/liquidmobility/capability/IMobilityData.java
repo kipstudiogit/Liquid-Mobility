@@ -8,6 +8,9 @@ public interface IMobilityData {
     boolean hasDoubleJumped();
     void setDoubleJumped(boolean doubleJumped);
 
+    boolean hasCoyoteJumped();
+    void setCoyoteJumped(boolean coyoteJumped);
+
     int getSlideTicks();
     void setSlideTicks(int ticks);
 
