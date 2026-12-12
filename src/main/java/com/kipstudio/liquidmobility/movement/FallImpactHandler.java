@@ -86,7 +86,8 @@ public class FallImpactHandler {
                 float yawRad = player.yRot * ((float) Math.PI / 180.0F);
                 double fwdX = -Math.sin(yawRad);
                 double fwdZ = Math.cos(yawRad);
-                double boost = Math.min(2.2D, 0.95D + (fallDistance * 0.08D));
+                double boost = Math.min(MobilityConfig.COMMON.maxParkourHorizontalSpeed.get(),
+                        Math.min(0.60D, 0.35D + fallDistance * 0.025D));
 
                 player.setDeltaMovement(fwdX * boost, player.getDeltaMovement().y, fwdZ * boost);
                 player.playSound(SoundEvents.PLAYER_ATTACK_KNOCKBACK, 0.85F, 0.85F);

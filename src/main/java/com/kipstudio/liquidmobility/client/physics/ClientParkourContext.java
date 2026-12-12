@@ -7,6 +7,19 @@ import net.minecraft.util.math.MathHelper;
 
 public class ClientParkourContext {
     private boolean wasOnGround = true;
+    private boolean jumpConsumed;
+
+    public void beginTick() {
+        jumpConsumed = false;
+    }
+
+    public void consumeJump() {
+        jumpConsumed = true;
+    }
+
+    public boolean isJumpConsumed() {
+        return jumpConsumed;
+    }
     private int ticksSinceOnGround;
     private int bHopWindow;
     private WallDirection lastJumpedWall = WallDirection.NONE;
@@ -26,6 +39,7 @@ public class ClientParkourContext {
 
     public void reset() {
         wasOnGround = true;
+        jumpConsumed = false;
         ticksSinceOnGround = 0;
         bHopWindow = 0;
         lastJumpedWall = WallDirection.NONE;

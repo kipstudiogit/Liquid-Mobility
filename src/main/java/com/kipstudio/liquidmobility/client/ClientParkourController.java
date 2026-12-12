@@ -116,6 +116,7 @@ public class ClientParkourController {
             return;
         }
 
+        CONTEXT.beginTick();
         for (IParkourAbility ability : ABILITIES) {
             ability.tick(player, data, INPUT, CONTEXT);
         }

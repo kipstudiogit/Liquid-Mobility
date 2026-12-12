@@ -84,7 +84,7 @@ public class SlideAbility implements IParkourAbility {
                     float factor = Math.min(1.0F, (float) data.getSlideTicks() / (float) maxTicks);
                     double baseSpeed = MobilityConfig.COMMON.slideBaseSpeed.get();
                     double peakBoost = MobilityConfig.COMMON.slidePeakBoostSpeed.get() * (1.0D + ctx.getFlowLevel() * 0.25D);
-                    double speed = baseSpeed + (peakBoost * factor * factor);
+                    double speed = Math.min(baseSpeed + (peakBoost * factor * factor), MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
 
                     player.setDeltaMovement(fwdX * speed, player.getDeltaMovement().y, fwdZ * speed);
 

@@ -5,6 +5,7 @@ package com.kipstudio.liquidmobility.client.ability;
 import com.kipstudio.liquidmobility.capability.IMobilityData;
 import com.kipstudio.liquidmobility.client.input.ClientInputState;
 import com.kipstudio.liquidmobility.client.physics.ClientParkourContext;
+import com.kipstudio.liquidmobility.movement.MobilitySpeed;
 import com.kipstudio.liquidmobility.client.render.CameraEffectsState;
 import com.kipstudio.liquidmobility.config.MobilityConfig;
 import com.kipstudio.liquidmobility.core.JumpActionType;
@@ -95,7 +96,15 @@ public class AirMobilityAbility implements IParkourAbility {
                 double strafeX = input.getForwardAxis() * fwdX + input.getStrafeAxis() * leftX;
                 double strafeZ = input.getForwardAxis() * fwdZ + input.getStrafeAxis() * leftZ;
                 Vector3d motion = player.getDeltaMovement();
-                player.setDeltaMovement(motion.x + strafeX * accel, motion.y, motion.z + strafeZ * accel);
+                double inputLength = Math.hypot(strafeX, strafeZ);
+                double inputScale = inputLength > 1.0D ? 1.0D / inputLength : 1.0D;
+                double x = motion.x + strafeX * accel * inputScale;
+                double z = motion.z + strafeZ * accel * inputScale;
+                double limit = Math.min(MobilityConfig.COMMON.maxAirStrafeHorizontalSpeed.get(),
+                        MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
+                // Keep externally acquired momentum, but do not accelerate it further.
+                double scale = MobilitySpeed.steeringScale(motion.x, motion.z, x, z, limit);
+                player.setDeltaMovement(x * scale, motion.y, z * scale);
             }
 
             if (MobilityConfig.COMMON.enableFastDrop.get()
@@ -111,10 +120,11 @@ public class AirMobilityAbility implements IParkourAbility {
             }
         }
 
-        if (input.isJumpJustPressed()) {
+        if (input.isJumpJustPressed() && !ctx.isJumpConsumed()) {
             if (MobilityConfig.COMMON.enableSlide.get() && data.getSlideTicks() > 0) {
+                ctx.consumeJump();
                 data.setSlideTicks(0);
-                double slideJumpHoriz = MobilityConfig.COMMON.slideJumpHorizontalSpeed.get();
+                double slideJumpHoriz = Math.min(MobilityConfig.COMMON.slideJumpHorizontalSpeed.get(), MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
                 double slideJumpVert = MobilityConfig.COMMON.slideJumpVerticalBoost.get();
                 player.setDeltaMovement(fwdX * slideJumpHoriz, slideJumpVert, fwdZ * slideJumpHoriz);
                 player.fallDistance = 0.0F;
@@ -131,6 +141,7 @@ public class AirMobilityAbility implements IParkourAbility {
                     Vector3d motion = player.getDeltaMovement();
                     player.setDeltaMovement(motion.x, 0.42D, motion.z);
                     player.fallDistance = 0.0F;
+                    ctx.consumeJump();
                     ctx.setTicksSinceOnGround(999);
                     ctx.resetAirFallDistance();
                     CameraEffectsState.consumePendingFallDistance();
@@ -139,13 +150,17 @@ public class AirMobilityAbility implements IParkourAbility {
                     player.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.5F, randomPitch());
                     MobilityNetwork.CHANNEL.sendToServer(new PacketParkourJump(JumpActionType.COYOTE_JUMP));
                 } else if (MobilityConfig.COMMON.enableDoubleJump.get() && !data.hasDoubleJumped()) {
+                    ctx.consumeJump();
                     data.setDoubleJumped(true);
                     data.setFastDropping(false);
                     ctx.setGroundPoundArmed(false);
                     Vector3d motion = player.getDeltaMovement();
                     double horizMult = MobilityConfig.COMMON.doubleJumpHorizontalMultiplier.get();
                     double vertVel = MobilityConfig.COMMON.doubleJumpVerticalVelocity.get();
-                    player.setDeltaMovement(motion.x * horizMult, vertVel, motion.z * horizMult);
+                    double x = motion.x * horizMult;
+                    double z = motion.z * horizMult;
+                    double scale = MobilitySpeed.limitScale(x, z, MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
+                    player.setDeltaMovement(x * scale, vertVel, z * scale);
                     player.fallDistance = 0.0F;
                     ctx.resetAirFallDistance();
                     CameraEffectsState.consumePendingFallDistance();
@@ -167,8 +182,13 @@ public class AirMobilityAbility implements IParkourAbility {
         double horizSpeed = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
         if (horizSpeed > 0.12D) {
             double mult = MobilityConfig.COMMON.bHopSpeedMultiplier.get();
-            double maxSpeed = MobilityConfig.COMMON.bHopMaxHorizontalSpeed.get();
-            double targetSpeed = Math.min(maxSpeed, horizSpeed * mult);
+            double maxSpeed = Math.min(MobilityConfig.COMMON.bHopMaxHorizontalSpeed.get(),
+                    MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
+            double targetSpeed = MobilitySpeed.boundedBoost(horizSpeed, mult, maxSpeed);
+            if (targetSpeed <= horizSpeed) {
+                ctx.setBHopWindow(0);
+                return;
+            }
             double scale = targetSpeed / horizSpeed;
 
             player.setDeltaMovement(motion.x * scale, motion.y, motion.z * scale);

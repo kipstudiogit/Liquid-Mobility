@@ -6,6 +6,7 @@ import com.kipstudio.liquidmobility.capability.IMobilityData;
 import com.kipstudio.liquidmobility.client.input.ClientInputState;
 import com.kipstudio.liquidmobility.client.physics.ClientParkourContext;
 import com.kipstudio.liquidmobility.client.physics.WallProbe;
+import com.kipstudio.liquidmobility.movement.MobilitySpeed;
 import com.kipstudio.liquidmobility.client.render.CameraEffectsState;
 import com.kipstudio.liquidmobility.config.MobilityConfig;
 import com.kipstudio.liquidmobility.core.JumpActionType;
@@ -150,7 +151,10 @@ public class WallRunAbility implements IParkourAbility {
                 double motionY = (data.getWallRunTicks() > halfDuration) ? 0.0D : -0.05D;
                 double runSpeed = MobilityConfig.COMMON.wallRunSpeed.get();
 
-                player.setDeltaMovement(fwdX * runSpeed + hugX, motionY, fwdZ * runSpeed + hugZ);
+                double x = fwdX * runSpeed + hugX;
+                double z = fwdZ * runSpeed + hugZ;
+                double scale = MobilitySpeed.limitScale(x, z, MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
+                player.setDeltaMovement(x * scale, motionY, z * scale);
                 player.fallDistance = 0.0F;
 
                 if (input.isJumpJustPressed()) {
@@ -193,7 +197,11 @@ public class WallRunAbility implements IParkourAbility {
         }
 
         double dirSign = backward ? -1.0D : 1.0D;
-        player.setDeltaMovement(fwdX * horizBoost * dirSign + pushX, vertBoost, fwdZ * horizBoost * dirSign + pushZ);
+        double x = fwdX * horizBoost * dirSign + pushX;
+        double z = fwdZ * horizBoost * dirSign + pushZ;
+        double scale = MobilitySpeed.limitScale(x, z, MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
+        player.setDeltaMovement(x * scale, vertBoost, z * scale);
+        ctx.consumeJump();
         player.fallDistance = 0.0F;
 
         data.setWallRunTicks(0);

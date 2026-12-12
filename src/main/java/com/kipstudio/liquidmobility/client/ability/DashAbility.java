@@ -43,7 +43,7 @@ public class DashAbility implements IParkourAbility {
 
         double dashX = forward * fwdX + strafe * leftX;
         double dashZ = forward * fwdZ + strafe * leftZ;
-        double dashSpeed = MobilityConfig.COMMON.dashSpeed.get();
+        double dashSpeed = Math.min(MobilityConfig.COMMON.dashSpeed.get(), MobilityConfig.COMMON.maxDashHorizontalSpeed.get());
         double vertBoost = MobilityConfig.COMMON.dashVerticalBoost.get();
 
         Vector3d dashVec = new Vector3d(dashX, 0.0D, dashZ).normalize().scale(dashSpeed);
