@@ -11,7 +11,7 @@ import java.util.Optional;
 import net.minecraftforge.fml.network.simple.SimpleChannel;
 
 public class MobilityNetwork {
-    private static final String PROTOCOL_VERSION = "2";
+    private static final String PROTOCOL_VERSION = "3";
     public static SimpleChannel CHANNEL;
     private static int packetId = 0;
 

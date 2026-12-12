@@ -78,7 +78,7 @@ public class MobilityCapabilityEvents {
             if (cap != null) {
                 MobilityNetwork.CHANNEL.send(
                         PacketDistributor.PLAYER.with(() -> serverPlayer),
-                        new PacketSyncMobility(serverPlayer.getId(), cap)
+                        new PacketSyncMobility(serverPlayer.getId(), cap, true)
                 );
             }
         }
