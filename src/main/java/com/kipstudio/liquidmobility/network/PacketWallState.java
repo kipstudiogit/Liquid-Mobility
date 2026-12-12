@@ -7,14 +7,18 @@ import com.kipstudio.liquidmobility.capability.MobilityCapability;
 import com.kipstudio.liquidmobility.config.MobilityConfig;
 import com.kipstudio.liquidmobility.core.WallDirection;
 import com.kipstudio.liquidmobility.movement.CommonMovementHandler;
+import net.minecraft.block.BlockState;
 import net.minecraft.entity.player.ServerPlayerEntity;
 import net.minecraft.network.PacketBuffer;
+import net.minecraft.util.math.BlockPos;
 import net.minecraftforge.fml.network.NetworkEvent;
 import net.minecraftforge.fml.network.PacketDistributor;
 
 import java.util.function.Supplier;
 
 public class PacketWallState {
+    private static final double WALL_CHECK_DISTANCE = 0.7D;
+
     private final WallDirection direction;
     private final int wallRunTicks;
     private final boolean clinging;
@@ -40,10 +44,7 @@ public class PacketWallState {
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayerEntity player = ctx.get().getSender();
-            if (player == null || !player.isAlive() || CommonMovementHandler.isMobilityBlocked(player)) {
-                return;
-            }
-            if (!MobilityConfig.COMMON.enableWallRun.get()) {
+            if (player == null || !player.isAlive()) {
                 return;
             }
 
@@ -52,16 +53,32 @@ public class PacketWallState {
                 return;
             }
 
+            boolean allowed = !CommonMovementHandler.isMobilityBlocked(player)
+                    && MobilityConfig.COMMON.enableWallRun.get()
+                    && !player.isOnGround()
+                    && !player.isInWater()
+                    && !player.isInLava()
+                    && !player.isFallFlying()
+                    && !player.onClimbable()
+                    && direction != WallDirection.NONE
+                    && hasWallInDirection(player, direction);
+
             int maxDuration = Math.max(
                     MobilityConfig.COMMON.wallRunHorizontalDurationTicks.get(),
                     MobilityConfig.COMMON.wallClimbDurationTicks.get()
             );
-            int clampedTicks = Math.max(0, Math.min(wallRunTicks, maxDuration));
+            int clampedTicks = allowed
+                    ? Math.max(0, Math.min(wallRunTicks, maxDuration))
+                    : 0;
+            WallDirection acceptedDirection = allowed ? direction : WallDirection.NONE;
+            boolean acceptedCling = allowed && clinging;
 
-            cap.setWallDirection(direction);
+            cap.setWallDirection(acceptedDirection);
             cap.setWallRunTicks(clampedTicks);
 
-            if (direction != WallDirection.NONE && (clampedTicks > 0 || clinging) && !player.isOnGround()) {
+            // Fall protection is granted only after the server independently
+            // confirms collision with the claimed wall.
+            if (allowed && (clampedTicks > 0 || acceptedCling)) {
                 player.fallDistance = 0.0F;
                 cap.setFastDropping(false);
             }
@@ -72,5 +89,36 @@ public class PacketWallState {
             );
         });
         ctx.get().setPacketHandled(true);
+    }
+
+    private static boolean hasWallInDirection(ServerPlayerEntity player, WallDirection direction) {
+        float yawRad = player.yRot * ((float) Math.PI / 180.0F);
+        double offsetX;
+        double offsetZ;
+
+        switch (direction) {
+            case LEFT:
+                offsetX = Math.cos(yawRad) * WALL_CHECK_DISTANCE;
+                offsetZ = Math.sin(yawRad) * WALL_CHECK_DISTANCE;
+                break;
+            case RIGHT:
+                offsetX = -Math.cos(yawRad) * WALL_CHECK_DISTANCE;
+                offsetZ = -Math.sin(yawRad) * WALL_CHECK_DISTANCE;
+                break;
+            case FRONT:
+                offsetX = -Math.sin(yawRad) * WALL_CHECK_DISTANCE;
+                offsetZ = Math.cos(yawRad) * WALL_CHECK_DISTANCE;
+                break;
+            default:
+                return false;
+        }
+
+        BlockPos pos = new BlockPos(
+                player.getX() + offsetX,
+                player.getY() + 1.0D,
+                player.getZ() + offsetZ
+        );
+        BlockState state = player.level.getBlockState(pos);
+        return !state.getCollisionShape(player.level, pos).isEmpty();
     }
 }
