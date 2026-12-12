@@ -60,10 +60,10 @@ public class PacketParkourJump {
                     break;
 
                 case COYOTE_JUMP:
-                    // A coyote jump is only valid immediately after leaving a
-                    // ledge, before significant downward movement has begun.
-                    if (!player.isOnGround()
+                    if (MobilityConfig.COMMON.coyoteTimeTicks.get() > 0
+                            && !player.isOnGround()
                             && !cap.hasCoyoteJumped()
+                            && cap.getTicksSinceGrounded() <= MobilityConfig.COMMON.coyoteTimeTicks.get()
                             && player.fallDistance < 2.5F
                             && player.getDeltaMovement().y < 0.1D
                             && player.getDeltaMovement().y > -0.65D) {
@@ -74,11 +74,9 @@ public class PacketParkourJump {
                     break;
 
                 case WALL_JUMP:
-                    // Only accept a wall jump from a wall state that was
-                    // previously validated against real server-side collision.
                     if (MobilityConfig.COMMON.enableWallRun.get()
                             && !player.isOnGround()
-                            && cap.getWallDirection() != WallDirection.NONE) {
+                            && (cap.getWallDirection() != WallDirection.NONE || PacketWallState.hasWallNearby(player))) {
                         cap.setWallRunTicks(0);
                         cap.setWallDirection(WallDirection.NONE);
                         cap.setDoubleJumped(false);
@@ -116,9 +114,8 @@ public class PacketParkourJump {
         double horizontalSq = motion.x * motion.x + motion.z * motion.z;
 
         if (player.isOnGround()) {
-            if (horizontalSq < MobilityConfig.COMMON.vaultMinHorizontalSpeed.get()
-                    * MobilityConfig.COMMON.vaultMinHorizontalSpeed.get()
-                    && !player.horizontalCollision) {
+            double minSpeed = MobilityConfig.COMMON.vaultMinHorizontalSpeed.get();
+            if (horizontalSq < minSpeed * minSpeed && !player.horizontalCollision) {
                 return false;
             }
 
