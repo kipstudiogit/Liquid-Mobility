@@ -11,6 +11,9 @@ public interface IMobilityData {
     boolean hasCoyoteJumped();
     void setCoyoteJumped(boolean coyoteJumped);
 
+    int getTicksSinceGrounded();
+    void setTicksSinceGrounded(int ticks);
+
     int getSlideTicks();
     void setSlideTicks(int ticks);
 
