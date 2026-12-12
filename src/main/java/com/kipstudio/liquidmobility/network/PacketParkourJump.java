@@ -104,9 +104,10 @@ public class PacketParkourJump {
                     break;
 
                 case VAULT:
-                    if (MobilityConfig.COMMON.enableVault.get() && canVault(player)) {
-                        cap.setWallRunTicks(0);
-                        cap.setWallDirection(WallDirection.NONE);
+                    if (MobilityConfig.COMMON.enableVault.get() && cap.getVaultCooldown() == 0
+                            && cap.getDashTicks() == 0 && cap.getSlideTicks() == 0 && !cap.isFastDropping()
+                            && canVault(player)) {
+                        MobilityTransitions.finishVault(cap);
                         player.fallDistance = 0.0F;
                     }
                     break;

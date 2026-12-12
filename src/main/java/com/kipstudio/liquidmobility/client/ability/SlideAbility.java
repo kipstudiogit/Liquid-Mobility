@@ -3,6 +3,7 @@
 package com.kipstudio.liquidmobility.client.ability;
 
 import com.kipstudio.liquidmobility.capability.IMobilityData;
+import com.kipstudio.liquidmobility.movement.MobilityTransitions;
 import com.kipstudio.liquidmobility.client.input.ClientInputState;
 import com.kipstudio.liquidmobility.client.physics.ClientParkourContext;
 import com.kipstudio.liquidmobility.client.render.CameraEffectsState;
@@ -60,7 +61,9 @@ public class SlideAbility implements IParkourAbility {
             if (data.getSlideKickCooldown() == 0) {
                 List<Entity> targets = player.level.getEntities(player, player.getBoundingBox().inflate(0.5D));
                 for (Entity target : targets) {
-                    if (target instanceof LivingEntity && target.isAlive()) {
+                    if (target instanceof LivingEntity && target.isAlive()
+                            && MobilityTransitions.isForwardTarget(player.getLookAngle().x, player.getLookAngle().z,
+                            target.getX() - player.getX(), target.getZ() - player.getZ())) {
                         MobilityNetwork.CHANNEL.sendToServer(new PacketSlideKick(target.getId()));
                         player.setDeltaMovement(-motion.x * 0.5D, 0.3D, -motion.z * 0.5D);
                         player.playSound(SoundEvents.PLAYER_ATTACK_CRIT, 1.0F, 1.0F);

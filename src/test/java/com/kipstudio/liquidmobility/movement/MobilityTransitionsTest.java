@@ -29,6 +29,25 @@ public class MobilityTransitionsTest {
     }
 
     @Test
+    public void vaultCooldownExpiresAndResets() {
+        MobilityData data = new MobilityData();
+        MobilityTransitions.finishVault(data);
+        assertEquals(6, data.getVaultCooldown());
+        for (int i = 0; i < 6; i++) data.tick();
+        assertEquals(0, data.getVaultCooldown());
+        MobilityTransitions.finishVault(data);
+        data.resetAll();
+        assertEquals(0, data.getVaultCooldown());
+    }
+
+    @Test
+    public void forwardTargetFilterRejectsRearTargets() {
+        assertTrue(MobilityTransitions.isForwardTarget(0, 1, 0, 2));
+        assertTrue(MobilityTransitions.isForwardTarget(0, 1, 1, 0));
+        assertFalse(MobilityTransitions.isForwardTarget(0, 1, 0, -2));
+    }
+
+    @Test
     public void explicitJumpEndsDashAnimationNotCooldown() {
         MobilityData data = new MobilityData();
         data.setDashTicks(10);

@@ -26,12 +26,14 @@ public class WallRunAbility implements IParkourAbility {
     private int wallGraceTicks;
     private int quickTurnLockTicks;
     private WallDirection graceWall = WallDirection.NONE;
+    private WallDirection usedRunWall = WallDirection.NONE;
 
     @Override
     public void reset() {
         wallGraceTicks = 0;
         quickTurnLockTicks = 0;
         graceWall = WallDirection.NONE;
+        usedRunWall = WallDirection.NONE;
     }
 
     @Override
@@ -42,6 +44,7 @@ public class WallRunAbility implements IParkourAbility {
             wallGraceTicks = 0;
             quickTurnLockTicks = 0;
             graceWall = WallDirection.NONE;
+            usedRunWall = WallDirection.NONE;
             CameraEffectsState.setActiveWallDirection(WallDirection.NONE);
             syncIfChanged(data, ctx, false);
             return;
@@ -70,6 +73,13 @@ public class WallRunAbility implements IParkourAbility {
         }
         boolean lockWallAttach = QuickTurnController.isTurning() || quickTurnLockTicks > 0;
         WallDirection wall = (isOnGround || lockWallAttach) ? WallDirection.NONE : WallProbe.detectWall(player);
+        if (isOnGround || (!lockWallAttach && wall != usedRunWall)) {
+            usedRunWall = WallDirection.NONE;
+        }
+        if (data.getWallRunTicks() > 0 && data.getWallDirection() != wall) {
+            data.setWallRunTicks(0);
+            data.setWallDirection(WallDirection.NONE);
+        }
 
         float yawRad = player.yRot * ((float) Math.PI / 180.0F);
         double fwdX = -Math.sin(yawRad);
@@ -116,10 +126,12 @@ public class WallRunAbility implements IParkourAbility {
                     performWallJump(player, data, ctx, wall, fwdX, fwdZ, leftX, leftZ, rightX, rightZ, false);
                     clinging = false;
                 }
-            } else if (input.hasSprintIntent() && player.getDeltaMovement().y < 0.1D && data.getWallRunTicks() == 0) {
+            } else if (input.hasSprintIntent() && player.getDeltaMovement().y < 0.1D
+                    && data.getWallRunTicks() == 0 && wall != usedRunWall) {
                 int duration = (wall == WallDirection.FRONT)
                         ? MobilityConfig.COMMON.wallClimbDurationTicks.get()
                         : MobilityConfig.COMMON.wallRunHorizontalDurationTicks.get();
+                usedRunWall = wall;
                 data.setWallRunTicks(duration);
                 data.setWallDirection(wall);
                 data.setFastDropping(false);

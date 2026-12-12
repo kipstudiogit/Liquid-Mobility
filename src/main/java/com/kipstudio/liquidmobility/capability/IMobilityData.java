@@ -26,6 +26,9 @@ public interface IMobilityData {
     int getDashTicks();
     void setDashTicks(int ticks);
 
+    int getVaultCooldown();
+    void setVaultCooldown(int ticks);
+
     int getWallRunTicks();
     void setWallRunTicks(int ticks);
 

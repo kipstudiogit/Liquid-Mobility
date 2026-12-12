@@ -3,6 +3,7 @@
 package com.kipstudio.liquidmobility.network;
 
 import com.kipstudio.liquidmobility.capability.IMobilityData;
+import com.kipstudio.liquidmobility.movement.MobilityTransitions;
 import com.kipstudio.liquidmobility.capability.MobilityCapability;
 import com.kipstudio.liquidmobility.config.MobilityConfig;
 import com.kipstudio.liquidmobility.movement.CommonMovementHandler;
@@ -58,14 +59,8 @@ public class PacketSlideKick {
             // reach on the server instead of trusting arbitrary nearby ids.
             Vector3d look = player.getLookAngle();
             Vector3d toTarget = target.position().subtract(player.position());
-            double horizontalLengthSq = toTarget.x * toTarget.x + toTarget.z * toTarget.z;
-            double lookLengthSq = look.x * look.x + look.z * look.z;
-            if (horizontalLengthSq > 0.0001D && lookLengthSq > 0.0001D) {
-                double dot = (look.x * toTarget.x + look.z * toTarget.z)
-                        / Math.sqrt(horizontalLengthSq * lookLengthSq);
-                if (dot < -0.15D) {
-                    return;
-                }
+            if (!MobilityTransitions.isForwardTarget(look.x, look.z, toTarget.x, toTarget.z)) {
+                return;
             }
 
             float damage = MobilityConfig.COMMON.slideKickDamage.get().floatValue();

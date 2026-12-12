@@ -7,6 +7,8 @@ import com.kipstudio.liquidmobility.core.WallDirection;
 
 /** Shared transient-state transitions. Never reset ability cooldowns here. */
 public final class MobilityTransitions {
+    private static final int VAULT_COOLDOWN_TICKS = 6;
+
     private MobilityTransitions() {}
 
     public static void beginDash(IMobilityData data) {
@@ -16,6 +18,18 @@ public final class MobilityTransitions {
     public static void finishJump(IMobilityData data) {
         clearContact(data);
         data.setDashTicks(0);
+    }
+
+    public static void finishVault(IMobilityData data) {
+        finishJump(data);
+        data.setVaultCooldown(VAULT_COOLDOWN_TICKS);
+    }
+
+    public static boolean isForwardTarget(double lookX, double lookZ, double targetX, double targetZ) {
+        double targetSq = targetX * targetX + targetZ * targetZ;
+        double lookSq = lookX * lookX + lookZ * lookZ;
+        return targetSq <= 0.0001D || lookSq <= 0.0001D
+                || (lookX * targetX + lookZ * targetZ) / Math.sqrt(targetSq * lookSq) >= -0.15D;
     }
 
     private static void clearContact(IMobilityData data) {

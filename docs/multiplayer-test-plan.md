@@ -31,3 +31,10 @@ CI covers Java compilation and pure state tests. It does not launch a Minecraft 
 - Check off-hand-only rendering, yaw crossing +/-180 degrees, repeated landings, complete double-jump flips and rolls, and wall-cling release.
 - Check FOV and speed lines at normal sprint, Flow and Dash; new maxFovOffset default is 20 degrees (existing configs retain their chosen value).
 - Test compatibility with canceled player renders and other camera/model mods; no in-game visual validation has been performed.
+
+## Ability transition regression
+- Press Jump during a slide, including when the vanilla jump has already moved the player off the ground. Slide Jump must take priority over an automatic kick; the jump packet must precede the slide stop.
+- Press Dash during Slide or Wall Run; contact state clears and automatic movement does not replace the dash while its animation timer is active. A deliberate air jump may interrupt Dash without resetting its cooldown. Simultaneous Jump + Dash gives Jump priority.
+- Stay adjacent to one wall past the run timer; the client must not auto-renew the run until contact changes. Test reattachment and quick-turn grace separately.
+- Wait on the ground beyond the bunny-hop window before jumping; the old landing must not grant a boost. Attempt repeated vaults at a ledge; six-tick cooldown applies on both sides.
+- Confirm that Dash does not erase fall distance, and that water/ladder transitions clear dash animation.

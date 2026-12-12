@@ -3,6 +3,7 @@
 package com.kipstudio.liquidmobility.client.ability;
 
 import com.kipstudio.liquidmobility.capability.IMobilityData;
+import com.kipstudio.liquidmobility.movement.MobilityTransitions;
 import com.kipstudio.liquidmobility.client.input.ClientInputState;
 import com.kipstudio.liquidmobility.client.physics.ClientParkourContext;
 import com.kipstudio.liquidmobility.client.physics.WallProbe;
@@ -24,7 +25,8 @@ public class VaultAbility implements IParkourAbility {
 
     @Override
     public void tick(ClientPlayerEntity player, IMobilityData data, ClientInputState input, ClientParkourContext ctx) {
-        if (!MobilityConfig.COMMON.enableVault.get() || ctx.isJumpConsumed() || data.getDashTicks() > 0) {
+        if (!MobilityConfig.COMMON.enableVault.get() || ctx.isJumpConsumed() || data.getDashTicks() > 0
+                || data.getSlideTicks() > 0 || data.isFastDropping() || data.getVaultCooldown() > 0) {
             return;
         }
 
@@ -52,6 +54,7 @@ public class VaultAbility implements IParkourAbility {
 
             player.setDeltaMovement(nextX * scale, vertBoost, nextZ * scale);
             ctx.consumeJump();
+            MobilityTransitions.finishVault(data);
             player.setSprinting(true);
             player.fallDistance = 0.0F;
             ctx.resetAirFallDistance();
@@ -72,7 +75,8 @@ public class VaultAbility implements IParkourAbility {
                     ledgeBoost += MobilityConfig.COMMON.springboardVaultBonus.get() * 0.8D;
                 }
 
-                data.setWallRunTicks(0);
+                MobilityTransitions.finishVault(data);
+                CameraEffectsState.setActiveWallDirection(com.kipstudio.liquidmobility.core.WallDirection.NONE);
                 double speed = Math.min(0.40D, MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
                 player.setDeltaMovement(ledgeDir.x * speed, ledgeBoost, ledgeDir.z * speed);
                 ctx.consumeJump();
