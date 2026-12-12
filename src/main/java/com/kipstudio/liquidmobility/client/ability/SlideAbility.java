@@ -26,7 +26,7 @@ public class SlideAbility implements IParkourAbility {
 
     @Override
     public void tick(ClientPlayerEntity player, IMobilityData data, ClientInputState input, ClientParkourContext ctx) {
-        if (!MobilityConfig.COMMON.enableSlide.get()) {
+        if (!MobilityConfig.COMMON.enableSlide.get() || data.getDashTicks() > 0) {
             data.setSlideTicks(0);
             CameraEffectsState.setSliding(false);
             syncIfChanged(data, ctx);
@@ -37,7 +37,12 @@ public class SlideAbility implements IParkourAbility {
         Vector3d motion = player.getDeltaMovement();
         double horizSpeed = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
 
-        if (input.isSneakJustPressed()
+        // Preserve the slide until AirMobility handles a deliberate jump.
+        if (input.isJumpJustPressed() && data.getSlideTicks() > 0
+                && (isOnGround || ctx.wasOnGround())) {
+            return;
+        }
+        if (input.isSneakJustPressed() && !input.isJumpJustPressed()
                 && isOnGround
                 && data.getSlideTicks() == 0
                 && (player.isSprinting() || horizSpeed > 0.15D)) {
@@ -48,6 +53,9 @@ public class SlideAbility implements IParkourAbility {
             player.playSound(SoundEvents.SAND_HIT, 1.0F, 1.3F + RANDOM.nextFloat() * 0.4F);
         }
 
+        if (data.getSlideTicks() > 0 && (!input.isSneakDown() || !isOnGround)) {
+            data.setSlideTicks(0);
+        }
         if (data.getSlideTicks() > 0) {
             if (data.getSlideKickCooldown() == 0) {
                 List<Entity> targets = player.level.getEntities(player, player.getBoundingBox().inflate(0.5D));
@@ -65,6 +73,7 @@ public class SlideAbility implements IParkourAbility {
                                 0.0D,
                                 0.0D
                         );
+                        ctx.consumeJump(); // prevent a second impulse in this tick
                         data.setSlideTicks(0);
                         data.setSlideKickCooldown(MobilityConfig.COMMON.slideKickCooldownTicks.get());
                         break;

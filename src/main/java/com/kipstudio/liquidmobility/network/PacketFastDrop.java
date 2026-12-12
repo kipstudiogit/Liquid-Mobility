@@ -46,6 +46,7 @@ public class PacketFastDrop {
                 cap.setFastDropping(false);
             } else {
                 if (CommonMovementHandler.isMobilityBlocked(player)
+                        || cap.getDashTicks() > 0 || cap.getWallDirection() != com.kipstudio.liquidmobility.core.WallDirection.NONE
                         || !MobilityConfig.COMMON.enableFastDrop.get()
                         || player.isOnGround()
                         || player.isInWater()

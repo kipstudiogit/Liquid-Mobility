@@ -51,6 +51,7 @@ public class CommonMovementHandler {
 
         if (player.isInWater() || player.isInLava() || player.isFallFlying() || player.onClimbable()) {
             cap.setSlideTicks(0);
+            cap.setDashTicks(0);
             cap.setWallRunTicks(0);
             cap.setWallDirection(WallDirection.NONE);
             cap.setFastDropping(false);

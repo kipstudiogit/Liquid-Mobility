@@ -3,6 +3,7 @@
 package com.kipstudio.liquidmobility.network;
 
 import com.kipstudio.liquidmobility.capability.IMobilityData;
+import com.kipstudio.liquidmobility.movement.MobilityTransitions;
 import com.kipstudio.liquidmobility.capability.MobilityCapability;
 import com.kipstudio.liquidmobility.config.MobilityConfig;
 import com.kipstudio.liquidmobility.movement.CommonMovementHandler;
@@ -36,6 +37,7 @@ public class PacketDash {
 
             IMobilityData cap = MobilityCapability.get(player);
             if (cap != null && cap.getDashCooldown() == 0) {
+                MobilityTransitions.beginDash(cap);
                 cap.setDashCooldown(MobilityConfig.COMMON.dashCooldownTicks.get());
                 cap.setDashTicks(MobilityConfig.COMMON.dashAnimTicks.get());
                 cap.setFastDropping(false);

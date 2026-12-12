@@ -47,6 +47,7 @@ public class PacketSlideState {
                 double motionZ = player.getDeltaMovement().z;
                 double horizontalSpeedSq = motionX * motionX + motionZ * motionZ;
                 if (CommonMovementHandler.isMobilityBlocked(player)
+                        || cap.getDashTicks() > 0
                         || !MobilityConfig.COMMON.enableSlide.get()
                         || !player.isOnGround()
                         || player.isInWater()

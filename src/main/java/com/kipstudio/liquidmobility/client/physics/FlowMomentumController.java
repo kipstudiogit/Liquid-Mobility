@@ -58,6 +58,7 @@ public final class FlowMomentumController {
         }
 
         if (player.isOnGround()
+                && !ctx.isJumpConsumed() && data.getDashTicks() == 0
                 && sprintingForward
                 && !activeSlide
                 && !player.isCrouching()

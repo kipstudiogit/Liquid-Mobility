@@ -36,7 +36,7 @@ public class WallRunAbility implements IParkourAbility {
 
     @Override
     public void tick(ClientPlayerEntity player, IMobilityData data, ClientInputState input, ClientParkourContext ctx) {
-        if (!MobilityConfig.COMMON.enableWallRun.get()) {
+        if (!MobilityConfig.COMMON.enableWallRun.get() || data.getDashTicks() > 0) {
             data.setWallDirection(WallDirection.NONE);
             data.setWallRunTicks(0);
             wallGraceTicks = 0;
@@ -60,6 +60,14 @@ public class WallRunAbility implements IParkourAbility {
         }
 
         boolean isOnGround = player.isOnGround();
+        // Slide Jump takes priority if the player just left the ground.
+        if (data.getSlideTicks() > 0 && input.isJumpJustPressed() && ctx.wasOnGround()) {
+            data.setWallRunTicks(0);
+            data.setWallDirection(WallDirection.NONE);
+            CameraEffectsState.setActiveWallDirection(WallDirection.NONE);
+            syncIfChanged(data, ctx, false);
+            return;
+        }
         boolean lockWallAttach = QuickTurnController.isTurning() || quickTurnLockTicks > 0;
         WallDirection wall = (isOnGround || lockWallAttach) ? WallDirection.NONE : WallProbe.detectWall(player);
 
@@ -104,6 +112,7 @@ public class WallRunAbility implements IParkourAbility {
                 }
 
                 if (input.isJumpJustPressed()) {
+                    syncIfChanged(data, ctx, true);
                     performWallJump(player, data, ctx, wall, fwdX, fwdZ, leftX, leftZ, rightX, rightZ, false);
                     clinging = false;
                 }
@@ -142,6 +151,7 @@ public class WallRunAbility implements IParkourAbility {
                 player.fallDistance = 0.0F;
 
                 if (input.isJumpJustPressed()) {
+                    syncIfChanged(data, ctx, false);
                     performWallJump(player, data, ctx, wall, fwdX, fwdZ, leftX, leftZ, rightX, rightZ, true);
                 }
             } else {
@@ -158,6 +168,7 @@ public class WallRunAbility implements IParkourAbility {
                 player.fallDistance = 0.0F;
 
                 if (input.isJumpJustPressed()) {
+                    syncIfChanged(data, ctx, false);
                     performWallJump(player, data, ctx, wall, fwdX, fwdZ, leftX, leftZ, rightX, rightZ, false);
                 }
             }

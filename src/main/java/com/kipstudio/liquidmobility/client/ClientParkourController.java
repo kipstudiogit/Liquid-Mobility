@@ -40,10 +40,10 @@ public class ClientParkourController {
     private static final ClientInputState INPUT = new ClientInputState();
     private static final ClientParkourContext CONTEXT = new ClientParkourContext();
     private static final List<IParkourAbility> ABILITIES = Arrays.asList(
+            new DashAbility(),
             new WallRunAbility(),
             new SlideAbility(),
             new AirMobilityAbility(),
-            new DashAbility(),
             new VaultAbility()
     );
     private static boolean loggedMissingCapability;

@@ -3,6 +3,7 @@
 package com.kipstudio.liquidmobility.network;
 
 import com.kipstudio.liquidmobility.capability.IMobilityData;
+import com.kipstudio.liquidmobility.movement.MobilityTransitions;
 import com.kipstudio.liquidmobility.capability.MobilityCapability;
 import com.kipstudio.liquidmobility.config.MobilityConfig;
 import com.kipstudio.liquidmobility.core.JumpActionType;
@@ -61,6 +62,7 @@ public class PacketParkourJump {
                     if (MobilityConfig.COMMON.enableDoubleJump.get()
                             && !player.isOnGround()
                             && !cap.hasDoubleJumped()) {
+                        MobilityTransitions.finishJump(cap);
                         cap.setDoubleJumped(true);
                         cap.setFastDropping(false);
                         player.fallDistance = 0.0F;
@@ -75,6 +77,7 @@ public class PacketParkourJump {
                             && player.fallDistance < 2.5F
                             && player.getDeltaMovement().y < 0.1D
                             && player.getDeltaMovement().y > -0.65D) {
+                        MobilityTransitions.finishJump(cap);
                         cap.setCoyoteJumped(true);
                         cap.setFastDropping(false);
                         player.fallDistance = 0.0F;
@@ -86,8 +89,7 @@ public class PacketParkourJump {
                             && !player.isOnGround()
                             && ((cap.getWallDirection() != WallDirection.NONE && cap.getWallRunTicks() > 0)
                             || PacketWallState.hasWallNearby(player))) {
-                        cap.setWallRunTicks(0);
-                        cap.setWallDirection(WallDirection.NONE);
+                        MobilityTransitions.finishJump(cap);
                         cap.setDoubleJumped(false);
                         cap.setFastDropping(false);
                         player.fallDistance = 0.0F;
@@ -96,7 +98,7 @@ public class PacketParkourJump {
 
                 case SLIDE_JUMP:
                     if (MobilityConfig.COMMON.enableSlide.get() && cap.getSlideTicks() > 0) {
-                        cap.setSlideTicks(0);
+                        MobilityTransitions.finishJump(cap);
                         player.fallDistance = 0.0F;
                     }
                     break;

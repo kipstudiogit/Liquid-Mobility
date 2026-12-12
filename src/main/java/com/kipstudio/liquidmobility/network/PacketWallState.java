@@ -55,6 +55,7 @@ public class PacketWallState {
             }
 
             boolean allowed = !CommonMovementHandler.isMobilityBlocked(player)
+                    && cap.getDashTicks() == 0
                     && MobilityConfig.COMMON.enableWallRun.get()
                     && !player.isOnGround()
                     && !player.isInWater()

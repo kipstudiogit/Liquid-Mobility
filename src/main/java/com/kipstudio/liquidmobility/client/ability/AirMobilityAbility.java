@@ -3,6 +3,7 @@
 package com.kipstudio.liquidmobility.client.ability;
 
 import com.kipstudio.liquidmobility.capability.IMobilityData;
+import com.kipstudio.liquidmobility.movement.MobilityTransitions;
 import com.kipstudio.liquidmobility.client.input.ClientInputState;
 import com.kipstudio.liquidmobility.client.physics.ClientParkourContext;
 import com.kipstudio.liquidmobility.movement.MobilitySpeed;
@@ -59,6 +60,7 @@ public class AirMobilityAbility implements IParkourAbility {
                 ctx.setGroundPoundArmed(false);
                 data.setFastDropping(false);
             } else {
+                if (ctx.getBHopWindow() > 0) ctx.setBHopWindow(ctx.getBHopWindow() - 1);
                 CameraEffectsState.consumePendingFallDistance();
                 ctx.resetAirFallDistance();
             }
@@ -75,6 +77,7 @@ public class AirMobilityAbility implements IParkourAbility {
         }
 
         if (MobilityConfig.COMMON.enableBHop.get()
+                && data.getDashTicks() == 0 && !ctx.isJumpConsumed() && data.getSlideTicks() == 0
                 && ctx.wasOnGround()
                 && !isOnGround
                 && player.getDeltaMovement().y > 0.25D
@@ -89,7 +92,7 @@ public class AirMobilityAbility implements IParkourAbility {
         double leftX = Math.cos(yawRad);
         double leftZ = Math.sin(yawRad);
 
-        if (inFreeAir) {
+        if (inFreeAir && !ctx.isJumpConsumed() && data.getDashTicks() == 0) {
             if (MobilityConfig.COMMON.enableAirStrafe.get()
                     && (input.getForwardAxis() != 0.0F || input.getStrafeAxis() != 0.0F)) {
                 double accel = MobilityConfig.COMMON.airStrafeAcceleration.get();
@@ -108,7 +111,7 @@ public class AirMobilityAbility implements IParkourAbility {
             }
 
             if (MobilityConfig.COMMON.enableFastDrop.get()
-                    && input.isSneakJustPressed()
+                    && input.isSneakJustPressed() && !input.isJumpJustPressed()
                     && player.fallDistance < 2.5F
                     && player.getDeltaMovement().y > -0.65D) {
                 Vector3d motion = player.getDeltaMovement();
@@ -123,7 +126,9 @@ public class AirMobilityAbility implements IParkourAbility {
         if (input.isJumpJustPressed() && !ctx.isJumpConsumed()) {
             if (MobilityConfig.COMMON.enableSlide.get() && data.getSlideTicks() > 0) {
                 ctx.consumeJump();
-                data.setSlideTicks(0);
+                MobilityTransitions.finishJump(data);
+                CameraEffectsState.setSliding(false);
+                ctx.setGroundPoundArmed(false);
                 double slideJumpHoriz = Math.min(MobilityConfig.COMMON.slideJumpHorizontalSpeed.get(), MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
                 double slideJumpVert = MobilityConfig.COMMON.slideJumpVerticalBoost.get();
                 player.setDeltaMovement(fwdX * slideJumpHoriz, slideJumpVert, fwdZ * slideJumpHoriz);
@@ -135,6 +140,10 @@ public class AirMobilityAbility implements IParkourAbility {
                 player.playSound(SoundEvents.ENDER_DRAGON_FLAP, 0.5F, 1.5F);
                 player.level.addParticle(ParticleTypes.EXPLOSION, player.getX(), player.getY(), player.getZ(), 0.0D, 0.0D, 0.0D);
                 MobilityNetwork.CHANNEL.sendToServer(new PacketParkourJump(JumpActionType.SLIDE_JUMP));
+                if (ctx.isSyncedSlideActive()) {
+                    ctx.setSyncedSlideActive(false);
+                    MobilityNetwork.CHANNEL.sendToServer(new com.kipstudio.liquidmobility.network.PacketSlideState(false));
+                }
             } else if (inFreeAir) {
                 if (player.getDeltaMovement().y < 0.1D
                         && ctx.getTicksSinceOnGround() <= MobilityConfig.COMMON.coyoteTimeTicks.get()) {
@@ -142,6 +151,8 @@ public class AirMobilityAbility implements IParkourAbility {
                     player.setDeltaMovement(motion.x, 0.42D, motion.z);
                     player.fallDistance = 0.0F;
                     ctx.consumeJump();
+                    MobilityTransitions.finishJump(data);
+                    ctx.setGroundPoundArmed(false);
                     ctx.setTicksSinceOnGround(999);
                     ctx.resetAirFallDistance();
                     CameraEffectsState.consumePendingFallDistance();
@@ -151,6 +162,7 @@ public class AirMobilityAbility implements IParkourAbility {
                     MobilityNetwork.CHANNEL.sendToServer(new PacketParkourJump(JumpActionType.COYOTE_JUMP));
                 } else if (MobilityConfig.COMMON.enableDoubleJump.get() && !data.hasDoubleJumped()) {
                     ctx.consumeJump();
+                    MobilityTransitions.finishJump(data);
                     data.setDoubleJumped(true);
                     data.setFastDropping(false);
                     ctx.setGroundPoundArmed(false);
