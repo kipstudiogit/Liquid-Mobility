@@ -24,6 +24,17 @@ public class ClientMobilitySync {
 
         IMobilityData cap = MobilityCapability.get((PlayerEntity) entity);
         if (cap != null) {
+            // Action confirmations can arrive after the owner has already
+            // started another ability. Never rewind predicted movement state.
+            if (entity == Minecraft.getInstance().player && !packet.shouldResetOwner()) {
+                cap.setSlideKickCooldown(Math.max(cap.getSlideKickCooldown(), packet.getSlideKickCooldown()));
+                cap.setGroundPoundCooldown(Math.max(cap.getGroundPoundCooldown(), packet.getGroundPoundCooldown()));
+                cap.setDashCooldown(Math.max(cap.getDashCooldown(), packet.getDashCooldown()));
+                return;
+            }
+
+            // Remote players and explicit login/respawn/dimension snapshots
+            // receive the complete server state.
             cap.setDoubleJumped(packet.isDoubleJumped());
             cap.setSlideTicks(packet.getSlideTicks());
             cap.setDashCooldown(packet.getDashCooldown());
@@ -31,6 +42,8 @@ public class ClientMobilitySync {
             cap.setWallRunTicks(packet.getWallRunTicks());
             cap.setWallDirection(packet.getWallDirection());
             cap.setFastDropping(packet.isFastDropping());
+            cap.setSlideKickCooldown(packet.getSlideKickCooldown());
+            cap.setGroundPoundCooldown(packet.getGroundPoundCooldown());
         }
     }
 }

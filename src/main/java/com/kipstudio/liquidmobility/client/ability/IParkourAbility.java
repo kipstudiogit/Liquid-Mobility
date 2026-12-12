@@ -8,5 +8,8 @@ import com.kipstudio.liquidmobility.client.physics.ClientParkourContext;
 import net.minecraft.client.entity.player.ClientPlayerEntity;
 
 public interface IParkourAbility {
+    default void reset() {
+    }
+
     void tick(ClientPlayerEntity player, IMobilityData data, ClientInputState input, ClientParkourContext ctx);
 }

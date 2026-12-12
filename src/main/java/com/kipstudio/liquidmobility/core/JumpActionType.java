@@ -19,6 +19,15 @@ public enum JumpActionType {
         return id;
     }
 
+    public static boolean isValidId(byte id) {
+        for (JumpActionType type : values()) {
+            if (type.id == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static JumpActionType fromId(byte id) {
         for (JumpActionType type : values()) {
             if (type.id == id) {

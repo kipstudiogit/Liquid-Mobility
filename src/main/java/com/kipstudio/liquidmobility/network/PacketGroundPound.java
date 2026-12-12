@@ -41,7 +41,11 @@ public class PacketGroundPound {
             if (cap == null || cap.getGroundPoundCooldown() > 0) {
                 return;
             }
-            if (!cap.isFastDropping() && cap.getGroundPoundWindowTicks() <= 0) {
+
+            // This window is written only by the server's fall-impact handler
+            // after it confirms a qualifying fast-drop landing. A client-side
+            // fast-dropping flag alone must never authorize an airburst.
+            if (cap.getGroundPoundWindowTicks() <= 0) {
                 return;
             }
 

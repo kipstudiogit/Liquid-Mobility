@@ -58,13 +58,14 @@ public final class FlowMomentumController {
         }
 
         if (player.isOnGround()
+                && !ctx.isJumpConsumed() && data.getDashTicks() == 0
                 && sprintingForward
                 && !activeSlide
                 && !player.isCrouching()
                 && ctx.getFlowLevel() > 0.05F
                 && horizSpeed > 0.14D) {
             double maxBonus = MobilityConfig.COMMON.flowMaxSpeedBonus.get();
-            double targetSpeed = BASE_SPRINT_SPEED * (1.0D + ctx.getFlowLevel() * maxBonus);
+            double targetSpeed = Math.min(MobilityConfig.COMMON.maxParkourHorizontalSpeed.get(), BASE_SPRINT_SPEED * (1.0D + ctx.getFlowLevel() * maxBonus));
             if (horizSpeed < targetSpeed) {
                 double nextSpeed = Math.min(targetSpeed, horizSpeed + 0.018D);
                 double scale = nextSpeed / horizSpeed;

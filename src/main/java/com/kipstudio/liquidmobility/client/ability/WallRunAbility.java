@@ -6,6 +6,7 @@ import com.kipstudio.liquidmobility.capability.IMobilityData;
 import com.kipstudio.liquidmobility.client.input.ClientInputState;
 import com.kipstudio.liquidmobility.client.physics.ClientParkourContext;
 import com.kipstudio.liquidmobility.client.physics.WallProbe;
+import com.kipstudio.liquidmobility.movement.MobilitySpeed;
 import com.kipstudio.liquidmobility.client.render.CameraEffectsState;
 import com.kipstudio.liquidmobility.config.MobilityConfig;
 import com.kipstudio.liquidmobility.core.JumpActionType;
@@ -25,15 +26,25 @@ public class WallRunAbility implements IParkourAbility {
     private int wallGraceTicks;
     private int quickTurnLockTicks;
     private WallDirection graceWall = WallDirection.NONE;
+    private WallDirection usedRunWall = WallDirection.NONE;
+
+    @Override
+    public void reset() {
+        wallGraceTicks = 0;
+        quickTurnLockTicks = 0;
+        graceWall = WallDirection.NONE;
+        usedRunWall = WallDirection.NONE;
+    }
 
     @Override
     public void tick(ClientPlayerEntity player, IMobilityData data, ClientInputState input, ClientParkourContext ctx) {
-        if (!MobilityConfig.COMMON.enableWallRun.get()) {
+        if (!MobilityConfig.COMMON.enableWallRun.get() || data.getDashTicks() > 0) {
             data.setWallDirection(WallDirection.NONE);
             data.setWallRunTicks(0);
             wallGraceTicks = 0;
             quickTurnLockTicks = 0;
             graceWall = WallDirection.NONE;
+            usedRunWall = WallDirection.NONE;
             CameraEffectsState.setActiveWallDirection(WallDirection.NONE);
             syncIfChanged(data, ctx, false);
             return;
@@ -52,8 +63,23 @@ public class WallRunAbility implements IParkourAbility {
         }
 
         boolean isOnGround = player.isOnGround();
+        // Slide Jump takes priority if the player just left the ground.
+        if (data.getSlideTicks() > 0 && input.isJumpJustPressed() && ctx.wasOnGround()) {
+            data.setWallRunTicks(0);
+            data.setWallDirection(WallDirection.NONE);
+            CameraEffectsState.setActiveWallDirection(WallDirection.NONE);
+            syncIfChanged(data, ctx, false);
+            return;
+        }
         boolean lockWallAttach = QuickTurnController.isTurning() || quickTurnLockTicks > 0;
         WallDirection wall = (isOnGround || lockWallAttach) ? WallDirection.NONE : WallProbe.detectWall(player);
+        if (isOnGround || (!lockWallAttach && wall != usedRunWall)) {
+            usedRunWall = WallDirection.NONE;
+        }
+        if (data.getWallRunTicks() > 0 && data.getWallDirection() != wall) {
+            data.setWallRunTicks(0);
+            data.setWallDirection(WallDirection.NONE);
+        }
 
         float yawRad = player.yRot * ((float) Math.PI / 180.0F);
         double fwdX = -Math.sin(yawRad);
@@ -96,13 +122,16 @@ public class WallRunAbility implements IParkourAbility {
                 }
 
                 if (input.isJumpJustPressed()) {
+                    syncIfChanged(data, ctx, true);
                     performWallJump(player, data, ctx, wall, fwdX, fwdZ, leftX, leftZ, rightX, rightZ, false);
                     clinging = false;
                 }
-            } else if (input.hasSprintIntent() && player.getDeltaMovement().y < 0.1D && data.getWallRunTicks() == 0) {
+            } else if (input.hasSprintIntent() && player.getDeltaMovement().y < 0.1D
+                    && data.getWallRunTicks() == 0 && wall != usedRunWall) {
                 int duration = (wall == WallDirection.FRONT)
                         ? MobilityConfig.COMMON.wallClimbDurationTicks.get()
                         : MobilityConfig.COMMON.wallRunHorizontalDurationTicks.get();
+                usedRunWall = wall;
                 data.setWallRunTicks(duration);
                 data.setWallDirection(wall);
                 data.setFastDropping(false);
@@ -134,6 +163,7 @@ public class WallRunAbility implements IParkourAbility {
                 player.fallDistance = 0.0F;
 
                 if (input.isJumpJustPressed()) {
+                    syncIfChanged(data, ctx, false);
                     performWallJump(player, data, ctx, wall, fwdX, fwdZ, leftX, leftZ, rightX, rightZ, true);
                 }
             } else {
@@ -143,10 +173,14 @@ public class WallRunAbility implements IParkourAbility {
                 double motionY = (data.getWallRunTicks() > halfDuration) ? 0.0D : -0.05D;
                 double runSpeed = MobilityConfig.COMMON.wallRunSpeed.get();
 
-                player.setDeltaMovement(fwdX * runSpeed + hugX, motionY, fwdZ * runSpeed + hugZ);
+                double x = fwdX * runSpeed + hugX;
+                double z = fwdZ * runSpeed + hugZ;
+                double scale = MobilitySpeed.limitScale(x, z, MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
+                player.setDeltaMovement(x * scale, motionY, z * scale);
                 player.fallDistance = 0.0F;
 
                 if (input.isJumpJustPressed()) {
+                    syncIfChanged(data, ctx, false);
                     performWallJump(player, data, ctx, wall, fwdX, fwdZ, leftX, leftZ, rightX, rightZ, false);
                 }
             }
@@ -186,7 +220,11 @@ public class WallRunAbility implements IParkourAbility {
         }
 
         double dirSign = backward ? -1.0D : 1.0D;
-        player.setDeltaMovement(fwdX * horizBoost * dirSign + pushX, vertBoost, fwdZ * horizBoost * dirSign + pushZ);
+        double x = fwdX * horizBoost * dirSign + pushX;
+        double z = fwdZ * horizBoost * dirSign + pushZ;
+        double scale = MobilitySpeed.limitScale(x, z, MobilityConfig.COMMON.maxParkourHorizontalSpeed.get());
+        player.setDeltaMovement(x * scale, vertBoost, z * scale);
+        ctx.consumeJump();
         player.fallDistance = 0.0F;
 
         data.setWallRunTicks(0);

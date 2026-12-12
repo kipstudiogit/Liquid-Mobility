@@ -16,7 +16,7 @@ public class FrameDeltaTracker {
         if (dt < 0.0001F) {
             return 0.0001F;
         }
-        return Math.min(dt, 0.05F);
+        return Math.min(dt, 0.1F);
     }
 
     public void reset() {

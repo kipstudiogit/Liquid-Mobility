@@ -8,6 +8,12 @@ public interface IMobilityData {
     boolean hasDoubleJumped();
     void setDoubleJumped(boolean doubleJumped);
 
+    boolean hasCoyoteJumped();
+    void setCoyoteJumped(boolean coyoteJumped);
+
+    int getTicksSinceGrounded();
+    void setTicksSinceGrounded(int ticks);
+
     int getSlideTicks();
     void setSlideTicks(int ticks);
 
@@ -19,6 +25,9 @@ public interface IMobilityData {
 
     int getDashTicks();
     void setDashTicks(int ticks);
+
+    int getVaultCooldown();
+    void setVaultCooldown(int ticks);
 
     int getWallRunTicks();
     void setWallRunTicks(int ticks);

@@ -6,10 +6,13 @@ import com.kipstudio.liquidmobility.core.WallDirection;
 
 public class MobilityData implements IMobilityData {
     private boolean doubleJumped;
+    private boolean coyoteJumped;
+    private int ticksSinceGrounded = Integer.MAX_VALUE;
     private int slideTicks;
     private int slideKickCooldown;
     private int dashCooldown;
     private int dashTicks;
+    private int vaultCooldown;
     private int wallRunTicks;
     private WallDirection wallDirection = WallDirection.NONE;
     private boolean fastDropping;
@@ -24,6 +27,26 @@ public class MobilityData implements IMobilityData {
     @Override
     public void setDoubleJumped(boolean doubleJumped) {
         this.doubleJumped = doubleJumped;
+    }
+
+    @Override
+    public boolean hasCoyoteJumped() {
+        return coyoteJumped;
+    }
+
+    @Override
+    public void setCoyoteJumped(boolean coyoteJumped) {
+        this.coyoteJumped = coyoteJumped;
+    }
+
+    @Override
+    public int getTicksSinceGrounded() {
+        return ticksSinceGrounded;
+    }
+
+    @Override
+    public void setTicksSinceGrounded(int ticks) {
+        this.ticksSinceGrounded = Math.max(0, ticks);
     }
 
     @Override
@@ -65,6 +88,12 @@ public class MobilityData implements IMobilityData {
     public void setDashTicks(int ticks) {
         this.dashTicks = Math.max(0, ticks);
     }
+
+    @Override
+    public int getVaultCooldown() { return vaultCooldown; }
+
+    @Override
+    public void setVaultCooldown(int ticks) { vaultCooldown = Math.max(0, ticks); }
 
     @Override
     public int getWallRunTicks() {
@@ -119,10 +148,13 @@ public class MobilityData implements IMobilityData {
     @Override
     public void resetAll() {
         doubleJumped = false;
+        coyoteJumped = false;
+        ticksSinceGrounded = Integer.MAX_VALUE;
         slideTicks = 0;
         slideKickCooldown = 0;
         dashCooldown = 0;
         dashTicks = 0;
+        vaultCooldown = 0;
         wallRunTicks = 0;
         wallDirection = WallDirection.NONE;
         fastDropping = false;
@@ -132,10 +164,12 @@ public class MobilityData implements IMobilityData {
 
     @Override
     public void tick() {
+        if (ticksSinceGrounded < Integer.MAX_VALUE) ticksSinceGrounded++;
         if (slideTicks > 0) slideTicks--;
         if (slideKickCooldown > 0) slideKickCooldown--;
         if (dashCooldown > 0) dashCooldown--;
         if (dashTicks > 0) dashTicks--;
+        if (vaultCooldown > 0) vaultCooldown--;
         if (wallRunTicks > 0) wallRunTicks--;
         if (groundPoundCooldown > 0) groundPoundCooldown--;
         if (groundPoundWindowTicks > 0) groundPoundWindowTicks--;

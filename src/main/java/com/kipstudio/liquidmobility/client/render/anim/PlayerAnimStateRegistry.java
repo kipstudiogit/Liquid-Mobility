@@ -15,12 +15,12 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import javax.annotation.Nullable;
-import java.util.HashMap;
+import java.util.WeakHashMap;
 import java.util.Map;
 
 @Mod.EventBusSubscriber(modid = LiquidMobility.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class PlayerAnimStateRegistry {
-    private static final Map<Integer, PlayerAnimState> STATES = new HashMap<>();
+    private static final Map<PlayerEntity, PlayerAnimState> STATES = new WeakHashMap<>();
     private static final FrameDeltaTracker FRAME_DELTA = new FrameDeltaTracker();
     private static long currentFrameId;
     private static float currentFrameDt = 1.0F / 60.0F;
@@ -40,9 +40,7 @@ public final class PlayerAnimStateRegistry {
         }
         currentFrameId++;
         currentFrameDt = FRAME_DELTA.sampleDeltaSeconds();
-        if (STATES.size() > 128) {
-            STATES.clear();
-        }
+
     }
 
     @SubscribeEvent
@@ -62,7 +60,7 @@ public final class PlayerAnimStateRegistry {
         if (cap == null) {
             return null;
         }
-        PlayerAnimState state = STATES.computeIfAbsent(player.getId(), id -> new PlayerAnimState());
+        PlayerAnimState state = STATES.computeIfAbsent(player, entity -> new PlayerAnimState());
         state.updateOncePerFrame(currentFrameId, currentFrameDt, player, cap);
         return state;
     }

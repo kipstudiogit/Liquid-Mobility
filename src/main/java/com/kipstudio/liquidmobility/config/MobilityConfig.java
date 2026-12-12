@@ -25,6 +25,9 @@ public class MobilityConfig {
     public static class Common {
         public final ForgeConfigSpec.BooleanValue allowInCreativeWhenNotFlying;
 
+        public final ForgeConfigSpec.DoubleValue maxParkourHorizontalSpeed;
+        public final ForgeConfigSpec.DoubleValue maxDashHorizontalSpeed;
+        public final ForgeConfigSpec.DoubleValue maxAirStrafeHorizontalSpeed;
         public final ForgeConfigSpec.BooleanValue enableFlowMomentum;
         public final ForgeConfigSpec.DoubleValue flowMaxSpeedBonus;
         public final ForgeConfigSpec.DoubleValue flowBuildRatePerTick;
@@ -97,10 +100,19 @@ public class MobilityConfig {
             allowInCreativeWhenNotFlying = builder.define("allowInCreativeWhenNotFlying", true);
             builder.pop();
 
+            builder.push("speed_limits");
+            maxParkourHorizontalSpeed = builder.comment("Maximum horizontal speed produced by regular parkour boosts (blocks/tick).")
+                    .defineInRange("maxParkourHorizontalSpeed", 0.65D, 0.2D, 4.0D);
+            maxDashHorizontalSpeed = builder.comment("Separate maximum for the dash impulse (blocks/tick).")
+                    .defineInRange("maxDashHorizontalSpeed", 0.90D, 0.2D, 4.0D);
+            maxAirStrafeHorizontalSpeed = builder.comment("Air steering cannot accelerate above this speed (blocks/tick).")
+                    .defineInRange("maxAirStrafeHorizontalSpeed", 0.45D, 0.1D, 4.0D);
+            builder.pop();
+
             builder.push("flow_momentum");
             enableFlowMomentum = builder.define("enableFlowMomentum", true);
-            flowMaxSpeedBonus = builder.defineInRange("flowMaxSpeedBonus", 0.36D, 0.0D, 1.0D);
-            flowBuildRatePerTick = builder.defineInRange("flowBuildRatePerTick", 0.012D, 0.001D, 0.1D);
+            flowMaxSpeedBonus = builder.defineInRange("flowMaxSpeedBonus", 0.22D, 0.0D, 1.0D);
+            flowBuildRatePerTick = builder.defineInRange("flowBuildRatePerTick", 0.009D, 0.001D, 0.1D);
             flowDecayRatePerTick = builder.defineInRange("flowDecayRatePerTick", 0.025D, 0.001D, 0.2D);
             enableHardLandingStagger = builder.define("enableHardLandingStagger", true);
             hardLandingMinFallDistance = builder.defineInRange("hardLandingMinFallDistance", 5.5D, 3.0D, 20.0D);
@@ -111,25 +123,25 @@ public class MobilityConfig {
             builder.push("jump_and_air");
             enableDoubleJump = builder.define("enableDoubleJump", true);
             doubleJumpVerticalVelocity = builder.defineInRange("doubleJumpVerticalVelocity", 0.45D, 0.1D, 1.5D);
-            doubleJumpHorizontalMultiplier = builder.defineInRange("doubleJumpHorizontalMultiplier", 1.1D, 0.5D, 2.0D);
+            doubleJumpHorizontalMultiplier = builder.defineInRange("doubleJumpHorizontalMultiplier", 1.0D, 0.5D, 2.0D);
             coyoteTimeTicks = builder.defineInRange("coyoteTimeTicks", 5, 0, 20);
             enableBHop = builder.define("enableBHop", true);
             bHopWindowTicks = builder.defineInRange("bHopWindowTicks", 6, 0, 20);
-            bHopSpeedMultiplier = builder.defineInRange("bHopSpeedMultiplier", 1.25D, 1.0D, 2.5D);
-            bHopMaxHorizontalSpeed = builder.defineInRange("bHopMaxHorizontalSpeed", 0.95D, 0.2D, 3.0D);
+            bHopSpeedMultiplier = builder.defineInRange("bHopSpeedMultiplier", 1.08D, 1.0D, 2.5D);
+            bHopMaxHorizontalSpeed = builder.defineInRange("bHopMaxHorizontalSpeed", 0.55D, 0.2D, 3.0D);
             enableAirStrafe = builder.define("enableAirStrafe", true);
-            airStrafeAcceleration = builder.defineInRange("airStrafeAcceleration", 0.015D, 0.0D, 0.2D);
+            airStrafeAcceleration = builder.defineInRange("airStrafeAcceleration", 0.009D, 0.0D, 0.2D);
             builder.pop();
 
             builder.push("wall_mobility");
             enableWallRun = builder.define("enableWallRun", true);
             wallRunHorizontalDurationTicks = builder.defineInRange("wallRunHorizontalDurationTicks", 60, 10, 200);
             wallClimbDurationTicks = builder.defineInRange("wallClimbDurationTicks", 30, 5, 120);
-            wallRunSpeed = builder.defineInRange("wallRunSpeed", 0.55D, 0.1D, 2.0D);
+            wallRunSpeed = builder.defineInRange("wallRunSpeed", 0.42D, 0.1D, 2.0D);
             wallClimbSpeed = builder.defineInRange("wallClimbSpeed", 0.35D, 0.1D, 1.5D);
             wallClingDescentSpeed = builder.defineInRange("wallClingDescentSpeed", 0.15D, 0.0D, 1.0D);
-            wallJumpHorizontalBoost = builder.defineInRange("wallJumpHorizontalBoost", 0.6D, 0.1D, 2.0D);
-            wallJumpSidePush = builder.defineInRange("wallJumpSidePush", 0.5D, 0.1D, 2.0D);
+            wallJumpHorizontalBoost = builder.defineInRange("wallJumpHorizontalBoost", 0.46D, 0.1D, 2.0D);
+            wallJumpSidePush = builder.defineInRange("wallJumpSidePush", 0.32D, 0.1D, 2.0D);
             wallJumpVerticalBoost = builder.defineInRange("wallJumpVerticalBoost", 0.55D, 0.1D, 1.5D);
             builder.pop();
 
@@ -137,19 +149,19 @@ public class MobilityConfig {
             enableSlide = builder.define("enableSlide", true);
             slideDurationTicks = builder.defineInRange("slideDurationTicks", 15, 5, 60);
             slideBaseSpeed = builder.defineInRange("slideBaseSpeed", 0.2D, 0.05D, 1.0D);
-            slidePeakBoostSpeed = builder.defineInRange("slidePeakBoostSpeed", 0.6D, 0.0D, 2.0D);
+            slidePeakBoostSpeed = builder.defineInRange("slidePeakBoostSpeed", 0.32D, 0.0D, 2.0D);
             slideKickDamage = builder.defineInRange("slideKickDamage", 4.0D, 0.0D, 40.0D);
             slideKickKnockback = builder.defineInRange("slideKickKnockback", 1.2D, 0.0D, 5.0D);
             slideKickCooldownTicks = builder.defineInRange("slideKickCooldownTicks", 15, 0, 100);
-            slideJumpHorizontalSpeed = builder.defineInRange("slideJumpHorizontalSpeed", 1.25D, 0.2D, 3.0D);
+            slideJumpHorizontalSpeed = builder.defineInRange("slideJumpHorizontalSpeed", 0.65D, 0.2D, 3.0D);
             slideJumpVerticalBoost = builder.defineInRange("slideJumpVerticalBoost", 0.5D, 0.1D, 1.5D);
             builder.pop();
 
             builder.push("dash");
             enableDash = builder.define("enableDash", true);
-            dashSpeed = builder.defineInRange("dashSpeed", 1.4D, 0.2D, 4.0D);
+            dashSpeed = builder.defineInRange("dashSpeed", 0.90D, 0.2D, 4.0D);
             dashVerticalBoost = builder.defineInRange("dashVerticalBoost", 0.15D, 0.0D, 1.0D);
-            dashCooldownTicks = builder.defineInRange("dashCooldownTicks", 60, 5, 600);
+            dashCooldownTicks = builder.defineInRange("dashCooldownTicks", 80, 5, 600);
             dashAnimTicks = builder.defineInRange("dashAnimTicks", 10, 1, 40);
             builder.pop();
 
@@ -200,6 +212,7 @@ public class MobilityConfig {
 
         public final ForgeConfigSpec.BooleanValue enableRouteVision;
         public final ForgeConfigSpec.IntValue routeVisionRange;
+        public final ForgeConfigSpec.IntValue routeVisionScanIntervalTicks;
         public final ForgeConfigSpec.DoubleValue routeVisionOpacity;
 
         public final ForgeConfigSpec.BooleanValue enableParkourHud;
@@ -217,7 +230,7 @@ public class MobilityConfig {
             enableDoubleJumpCameraKick = builder.define("enableDoubleJumpCameraKick", true);
             enableSkillRollCameraFlip = builder.define("enableSkillRollCameraFlip", true);
             enableDynamicFov = builder.define("enableDynamicFov", true);
-            maxFovOffset = builder.defineInRange("maxFovOffset", 35.0D, 0.0D, 60.0D);
+            maxFovOffset = builder.defineInRange("maxFovOffset", 20.0D, 0.0D, 60.0D);
             builder.pop();
 
             builder.push("rendering");
@@ -234,6 +247,8 @@ public class MobilityConfig {
             builder.push("route_vision");
             enableRouteVision = builder.define("enableRouteVision", true);
             routeVisionRange = builder.defineInRange("routeVisionRange", 12, 4, 24);
+            routeVisionScanIntervalTicks = builder.comment("Minimum interval between route scans while moving or turning.")
+                    .defineInRange("routeVisionScanIntervalTicks", 4, 2, 20);
             routeVisionOpacity = builder.defineInRange("routeVisionOpacity", 0.78D, 0.1D, 1.0D);
             builder.pop();
 

@@ -31,23 +31,39 @@ public class PacketFastDrop {
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayerEntity player = ctx.get().getSender();
-            if (player == null || !player.isAlive() || CommonMovementHandler.isMobilityBlocked(player)) {
-                return;
-            }
-            if (!MobilityConfig.COMMON.enableFastDrop.get()) {
+            if (player == null || !player.isAlive()) {
                 return;
             }
 
             IMobilityData cap = MobilityCapability.get(player);
-            if (cap != null) {
-                boolean allow = active && !player.isOnGround();
-                cap.setFastDropping(allow);
-
-                MobilityNetwork.CHANNEL.send(
-                        PacketDistributor.TRACKING_ENTITY.with(() -> player),
-                        new PacketSyncMobility(player.getId(), cap)
-                );
+            if (cap == null) {
+                return;
             }
+
+            // Always accept a stop request, but never trust the client to start
+            // fast-drop while grounded, climbing, swimming, or moving upward.
+            if (!active) {
+                cap.setFastDropping(false);
+            } else {
+                if (CommonMovementHandler.isMobilityBlocked(player)
+                        || cap.getDashTicks() > 0 || cap.getWallDirection() != com.kipstudio.liquidmobility.core.WallDirection.NONE
+                        || !MobilityConfig.COMMON.enableFastDrop.get()
+                        || player.isOnGround()
+                        || player.isInWater()
+                        || player.isInLava()
+                        || player.isFallFlying()
+                        || player.onClimbable()
+                        || player.fallDistance >= 2.5F
+                        || player.getDeltaMovement().y >= -0.1D) {
+                    return;
+                }
+                cap.setFastDropping(true);
+            }
+
+            MobilityNetwork.CHANNEL.send(
+                    PacketDistributor.TRACKING_ENTITY.with(() -> player),
+                    new PacketSyncMobility(player.getId(), cap)
+            );
         });
         ctx.get().setPacketHandled(true);
     }

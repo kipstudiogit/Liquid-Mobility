@@ -3,6 +3,7 @@
 package com.kipstudio.liquidmobility.client.ability;
 
 import com.kipstudio.liquidmobility.capability.IMobilityData;
+import com.kipstudio.liquidmobility.movement.MobilityTransitions;
 import com.kipstudio.liquidmobility.client.input.ClientInputState;
 import com.kipstudio.liquidmobility.client.physics.ClientParkourContext;
 import com.kipstudio.liquidmobility.client.render.CameraEffectsState;
@@ -25,7 +26,8 @@ public class DashAbility implements IParkourAbility {
         if (!MobilityConfig.COMMON.enableDash.get()) {
             return;
         }
-        if (!input.isDashJustPressed() || data.getDashCooldown() > 0) {
+        if (!input.isDashJustPressed() || input.isJumpJustPressed()
+                || data.getDashCooldown() > 0 || ctx.getHardLandStaggerTicks() > 0) {
             return;
         }
 
@@ -43,19 +45,22 @@ public class DashAbility implements IParkourAbility {
 
         double dashX = forward * fwdX + strafe * leftX;
         double dashZ = forward * fwdZ + strafe * leftZ;
-        double dashSpeed = MobilityConfig.COMMON.dashSpeed.get();
+        double dashSpeed = Math.min(MobilityConfig.COMMON.dashSpeed.get(), MobilityConfig.COMMON.maxDashHorizontalSpeed.get());
         double vertBoost = MobilityConfig.COMMON.dashVerticalBoost.get();
 
         Vector3d dashVec = new Vector3d(dashX, 0.0D, dashZ).normalize().scale(dashSpeed);
         player.setDeltaMovement(dashVec.x, vertBoost, dashVec.z);
-        player.fallDistance = 0.0F;
+        MobilityTransitions.beginDash(data);
+        ctx.setBHopWindow(0);
+        CameraEffectsState.setSliding(false);
+        CameraEffectsState.setActiveWallDirection(com.kipstudio.liquidmobility.core.WallDirection.NONE);
+        CameraEffectsState.setFastDropping(false);
 
         data.setDashCooldown(MobilityConfig.COMMON.dashCooldownTicks.get());
         data.setDashTicks(MobilityConfig.COMMON.dashAnimTicks.get());
         data.setFastDropping(false);
         ctx.setGroundPoundArmed(false);
-        ctx.resetAirFallDistance();
-        CameraEffectsState.consumePendingFallDistance();
+        // Dash does not erase accumulated fall distance on either side.
 
         CameraEffectsState.triggerDash(forward, strafe);
         CameraEffectsState.addShake(2.2F);
