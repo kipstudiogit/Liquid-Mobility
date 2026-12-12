@@ -91,6 +91,12 @@ public class PacketWallState {
         ctx.get().setPacketHandled(true);
     }
 
+    public static boolean hasWallNearby(ServerPlayerEntity player) {
+        return hasWallInDirection(player, WallDirection.LEFT)
+                || hasWallInDirection(player, WallDirection.RIGHT)
+                || hasWallInDirection(player, WallDirection.FRONT);
+    }
+
     private static boolean hasWallInDirection(ServerPlayerEntity player, WallDirection direction) {
         float yawRad = player.yRot * ((float) Math.PI / 180.0F);
         double offsetX;
