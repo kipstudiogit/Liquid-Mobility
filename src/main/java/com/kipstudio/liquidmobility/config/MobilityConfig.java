@@ -212,6 +212,7 @@ public class MobilityConfig {
 
         public final ForgeConfigSpec.BooleanValue enableRouteVision;
         public final ForgeConfigSpec.IntValue routeVisionRange;
+        public final ForgeConfigSpec.IntValue routeVisionScanIntervalTicks;
         public final ForgeConfigSpec.DoubleValue routeVisionOpacity;
 
         public final ForgeConfigSpec.BooleanValue enableParkourHud;
@@ -246,6 +247,8 @@ public class MobilityConfig {
             builder.push("route_vision");
             enableRouteVision = builder.define("enableRouteVision", true);
             routeVisionRange = builder.defineInRange("routeVisionRange", 12, 4, 24);
+            routeVisionScanIntervalTicks = builder.comment("Minimum interval between route scans while moving or turning.")
+                    .defineInRange("routeVisionScanIntervalTicks", 4, 2, 20);
             routeVisionOpacity = builder.defineInRange("routeVisionOpacity", 0.78D, 0.1D, 1.0D);
             builder.pop();
 

@@ -20,3 +20,8 @@ Run a dedicated Forge 1.16.5 server with the same Liquid Mobility build on both 
 | Repeat with 100–200 ms simulated latency | Identify valid actions rejected by timing checks and any incorrect owner or observer state. |
 
 CI covers Java compilation and pure state tests. It does not launch a Minecraft world or verify physical movement, packet ordering under latency, dedicated-server runtime, or animation quality. The current implementation retains client-predicted movement; it is not a fully server-authoritative movement simulation.
+
+## Balance and Route Vision
+- Follow [the mobility tuning checklist](mobility-balance.md), with both fresh and existing configurations.
+- Toggle Route Vision, rotate in place, move across chunk boundaries, change scan range, break/place nearby blocks, and reconnect or change dimension. Confirm stale highlights disappear and the configured range is respected.
+- Compare client tick/frame times in the same crowded area before and after the change, at ranges 12 and 24. No FPS gain has been measured yet.

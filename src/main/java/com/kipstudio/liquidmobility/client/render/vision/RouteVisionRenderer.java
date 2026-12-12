@@ -9,6 +9,7 @@ import com.kipstudio.liquidmobility.movement.CommonMovementHandler;
 import com.mojang.blaze3d.matrix.MatrixStack;
 import com.mojang.blaze3d.vertex.IVertexBuilder;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.client.renderer.IRenderTypeBuffer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.WorldRenderer;
@@ -18,6 +19,8 @@ import net.minecraft.util.math.vector.Vector3d;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderWorldLastEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.Collections;
@@ -27,27 +30,76 @@ import java.util.List;
 @Mod.EventBusSubscriber(modid = LiquidMobility.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class RouteVisionRenderer {
     private static List<RouteHighlight> cachedHighlights = Collections.emptyList();
-    private static int lastScanTick = -100;
+    private static ClientWorld cachedWorld;
+    private static PlayerEntity cachedPlayer;
+    private static Vector3d lastPosition;
+    private static Vector3d lastLook;
+    private static int lastRange;
+    private static int lastScanTick;
+
+    private static boolean enabled(Minecraft mc) {
+        return mc.player != null && mc.level != null
+                && mc.player.isAlive()
+                && MobilityConfig.CLIENT.enableRouteVision.get()
+                && CameraEffectsState.isRouteVisionActive()
+                && !CommonMovementHandler.isMobilityBlocked(mc.player);
+    }
+
+    private static void clearCache() {
+        cachedHighlights = Collections.emptyList();
+        cachedWorld = null;
+        cachedPlayer = null;
+        lastPosition = null;
+        lastLook = null;
+    }
+
+    @SubscribeEvent
+    public static void onWorldUnload(WorldEvent.Unload event) {
+        if (event.getWorld().isClientSide()) {
+            clearCache();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (!enabled(mc)) {
+            clearCache();
+            return;
+        }
+        if (mc.isPaused()) {
+            return;
+        }
+        PlayerEntity player = mc.player;
+        int range = MobilityConfig.CLIENT.routeVisionRange.get();
+        Vector3d position = player.position();
+        Vector3d look = player.getLookAngle();
+        int elapsed = player.tickCount - lastScanTick;
+        boolean invalid = cachedWorld != mc.level || cachedPlayer != player
+                || lastPosition == null || lastLook == null || lastRange != range || elapsed < 0;
+        // Refresh faster while moving or turning, but still notice nearby block edits
+        // while standing still. Never scan from the rendering event.
+        boolean moving = !invalid && (position.distanceToSqr(lastPosition) >= 0.25D
+                || look.dot(lastLook) < 0.98480775D);
+        int interval = MobilityConfig.CLIENT.routeVisionScanIntervalTicks.get();
+        if (invalid || (moving && elapsed >= interval) || elapsed >= Math.max(interval, 10)) {
+            cachedHighlights = RouteVisionScanner.scan(player, range);
+            cachedWorld = mc.level;
+            cachedPlayer = player;
+            lastPosition = position;
+            lastLook = look;
+            lastRange = range;
+            lastScanTick = player.tickCount;
+        }
+    }
 
     @SubscribeEvent
     public static void onRenderWorldLast(RenderWorldLastEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        PlayerEntity player = mc.player;
-        if (player == null
-                || mc.level == null
-                || !MobilityConfig.CLIENT.enableRouteVision.get()
-                || !CameraEffectsState.isRouteVisionActive()
-                || CommonMovementHandler.isMobilityBlocked(player)) {
-            cachedHighlights = Collections.emptyList();
-            return;
-        }
-
-        if (Math.abs(player.tickCount - lastScanTick) >= 2) {
-            lastScanTick = player.tickCount;
-            cachedHighlights = RouteVisionScanner.scan(player, MobilityConfig.CLIENT.routeVisionRange.get());
-        }
-
-        if (cachedHighlights.isEmpty()) {
+        if (!enabled(mc) || cachedWorld != mc.level || cachedPlayer != mc.player || cachedHighlights.isEmpty()) {
             return;
         }
 
