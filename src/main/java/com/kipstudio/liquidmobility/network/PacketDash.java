@@ -26,7 +26,8 @@ public class PacketDash {
     public void handle(Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             ServerPlayerEntity player = ctx.get().getSender();
-            if (player == null || !player.isAlive() || CommonMovementHandler.isMobilityBlocked(player)) {
+            if (player == null || !player.isAlive() || CommonMovementHandler.isMobilityBlocked(player)
+                    || player.isInWater() || player.isInLava() || player.isFallFlying() || player.onClimbable()) {
                 return;
             }
             if (!MobilityConfig.COMMON.enableDash.get()) {
@@ -38,8 +39,9 @@ public class PacketDash {
                 cap.setDashCooldown(MobilityConfig.COMMON.dashCooldownTicks.get());
                 cap.setDashTicks(MobilityConfig.COMMON.dashAnimTicks.get());
                 cap.setFastDropping(false);
-                player.fallDistance = 0.0F;
 
+                // Do not clear fallDistance merely because a client requested
+                // a dash; the server remains responsible for fall-damage state.
                 MobilityNetwork.CHANNEL.send(
                         PacketDistributor.TRACKING_ENTITY.with(() -> player),
                         new PacketSyncMobility(player.getId(), cap)
